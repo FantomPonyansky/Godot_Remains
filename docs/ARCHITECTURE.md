@@ -8,7 +8,7 @@ Load order in `project.godot` is `_ready` order. An autoload's `_ready` uses onl
 
 `python tools/autoload_graph.py` reads `project.godot` and the autoload scripts (comments ignored) and prints each dependency list and the strongly connected sets. The only cycle is `Rng`, `Run`, `WorldState` (`WorldState` calls `Rng` and `Run`; each of those calls `WorldState`). `--write` refreshes the Depends on / Depended by / cycle tails in `AUTOLOADS.md`. The script prints the sets; it does not exit non-zero when a new cycle appears.
 
-`Run` is the player list (`players`, `local_player`, `by_id`, `nearest_player`), the active land, and the local camera. `register_player` stamps eid `p<id>` starting at 1. `land()` returns the cached land while it is in group `active_land`, otherwise the current member of that group. `torso_hp_mult` and `player_dead` are written by `GameState`. `alicorn` is written by `ScriptsEngine`. `sost`, `cur_land_id`, and `exit_state` are written by `Travel`.
+`Run` is the player list (`players`, `local_player`, `by_id`, `nearest_player`), the active land, and the local camera. `register_player` stamps eid `p<id>` starting at 1. `land()` returns the cached land while it is in group `active_land`, otherwise the current member of that group. `torso_hp_mult` and `player_dead` are written by `GameState`. `alicorn` is written by `ScriptsEngine`. `sost`, `cur_land_id`, `exit_state`, and `no_med` are written by `Travel`.
 
 ## Sim tick
 

@@ -16,3 +16,4 @@ var _overload_t: int = 0
 var _max_speed: float = 100.0
 var _jump_mult: float = 1.0
 var _mana_res: float = 1.0
+var _speed_shtr: int = 0

@@ -39,6 +39,13 @@ var _edge_gen := 0
 var _idle_seen_gen := -1
 var _idle_seen_frame := -1
 var _applied_tick := -1
+## reason -> true. A screen that takes every key while the world runs (a story
+## dialogue waiting for a key); gameplay then reads an empty command.
+var _ui_holds: Dictionary = {}
+## Actions still down when a menu or dialogue gave input back (the press that
+## closed it). Gameplay sees them up until they are released.
+var _swallow: Dictionary = {}
+var _was_owned := false
 
 
 func _ready() -> void:
@@ -56,6 +63,8 @@ func _input(event: InputEvent) -> void:
 	_ensure_actions()
 	for action in _actions:
 		if not event.is_action(action):
+			continue
+		if _swallow.has(action):
 			continue
 		if event.is_pressed():
 			_live_pressed[action] = true
@@ -117,12 +126,25 @@ func _physics_process(_delta: float) -> void:
 		_freeze()
 
 
+func ui_hold(reason: StringName, on: bool) -> void:
+	if on:
+		_ui_holds[reason] = true
+	else:
+		_ui_holds.erase(reason)
+
+
+func ui_held() -> bool:
+	return not _ui_holds.is_empty()
+
+
 ## pid 0 or the local player's id reads this device. Any other id reads
 ## commands[pid] in every frame.
 func held(action: StringName, pid := 0) -> bool:
 	var other := _other(pid)
 	if other != null:
 		return bool(other.held.get(action, false))
+	if ui_held():
+		return false
 	# Physics reads the frozen command. UI and _process (the weapon wheel,
 	# a PipBuck favourite assign) read the device, which already includes
 	# a PadGestures inject from this frame.
@@ -135,6 +157,8 @@ func just_pressed(action: StringName, pid := 0) -> bool:
 	var other := _other(pid)
 	if other != null:
 		return bool(other.pressed.get(action, false))
+	if ui_held():
+		return false
 	if Engine.is_in_physics_frame():
 		return bool(command.pressed.get(action, false))
 	_idle_seen_gen = _edge_gen
@@ -146,6 +170,8 @@ func just_released(action: StringName, pid := 0) -> bool:
 	var other := _other(pid)
 	if other != null:
 		return bool(other.released.get(action, false))
+	if ui_held():
+		return false
 	if Engine.is_in_physics_frame():
 		return bool(command.released.get(action, false))
 	_idle_seen_gen = _edge_gen
@@ -190,6 +216,11 @@ func _freeze() -> void:
 	_poll()
 	var cmd := PlayerCommand.new()
 	cmd.tick = Sim.tick
+	if ui_held():
+		cmd.aim = _live_aim
+		_drop_edges()
+		command = cmd
+		return
 	cmd.held = _live_held.duplicate()
 	cmd.strength = _live_strength.duplicate()
 	cmd.aim = _live_aim
@@ -238,8 +269,13 @@ func _drop_edges() -> void:
 
 func _poll() -> void:
 	_ensure_actions()
+	_note_handover()
 	for action in _actions:
 		var down := Input.is_action_pressed(action)
+		if _swallow.has(action):
+			if not down:
+				_swallow.erase(action)
+			continue
 		var was := bool(_live_held.get(action, false))
 		if down and not was:
 			_live_pressed[action] = true
@@ -251,6 +287,25 @@ func _poll() -> void:
 			_live_held.erase(action)
 		_live_strength[action] = Input.get_action_strength(action)
 	_live_aim = _sample_aim()
+
+
+## A menu pause (not SATS) or a ui_hold owns the keys. On the first poll after
+## it ends, every action still down is swallowed, with its pending edges.
+func _note_handover() -> void:
+	if ui_held() or not _keep_edges():
+		_was_owned = true
+		return
+	if not _was_owned:
+		return
+	_was_owned = false
+	for action in _actions:
+		if not Input.is_action_pressed(action):
+			continue
+		_swallow[action] = true
+		_live_held.erase(action)
+		_live_pressed.erase(action)
+		_idle_pressed.erase(action)
+		_live_strength[action] = 0.0
 
 
 func _sample_aim() -> Vector2:

@@ -411,7 +411,7 @@ func _tick_magic() -> void:
 			var wear := -_dmana * dif_value("tele_mana") * TELE_MANA_MULT
 			if not _channel_levit:
 				wear /= 3.0
-			mana_hp = maxf(0.0, mana_hp - wear)
+			mana_hp = _mana_floor(mana_hp - wear)
 	elif magic_locked:
 		_dmana = 0.0
 	else:
@@ -488,8 +488,15 @@ func pay_spell(dmagic: float, dmana: float) -> void:
 func damage_mana(amount: float) -> void:
 	if amount <= 0.0 or god:
 		return
-	mana_hp = maxf(0.0, mana_hp - amount)
+	mana_hp = _mana_floor(mana_hp - amount)
 	_mana_moved()
+
+
+## Pers.manaDamage: manaMin (56 while nomed) keeps mana at 1.
+func _mana_floor(v: float) -> float:
+	if no_med() and v < 1.0:
+		return 1.0
+	return maxf(0.0, v)
 
 
 ## Pers.heal(hhp, 6): hmana potions.
@@ -1306,13 +1313,13 @@ func register_enemy() -> void:
 	enemies_remaining += 1
 
 
-func enemy_defeated(points: int = 100) -> void:
+func enemy_defeated(points: int = 100, at: Variant = null) -> void:
 	enemies_remaining = maxi(0, enemies_remaining - 1)
 	foe_died()
 	add_score(points)
 	var prog := Progression
 	if prog and prog.has_method("add_kill_xp"):
-		prog.add_kill_xp(points)
+		prog.add_kill_xp(points, at)
 	if enemies_remaining == 0:
 		slice_completed.emit()
 
@@ -1403,7 +1410,7 @@ func _organ_damage(amount: float, tip: String) -> void:
 	var dam := amount
 	if tip == "DAM_DEATH":
 		dam *= 0.10
-	dam *= dif_value("organ_mult")
+	dam *= _organ_mult()
 	# Pers.damage: potion_dskel organMultPot, and radchild scales by the unirradiated share.
 	dam *= Progression.pers("organMultPot", 1.0)
 	var max_hp := float(_max_health())
@@ -1423,16 +1430,31 @@ func _blood_from_hit(amount: float, tip: String) -> void:
 		return
 	if tip not in ["DAM_BLEED", "DAM_CUT", "DAM_PIERCE", "DAM_BITE"]:
 		return
-	var dam := amount * 3.0 * dif_value("organ_mult") * Rng.randf(&"combat")
+	var dam := amount * 3.0 * _organ_mult() * Rng.randf(&"combat")
 	if tip in ["DAM_PIERCE", "DAM_BITE"]:
 		dam *= 0.5
 	_wound("blood", dam)
+
+
+## Pers.setParameters while Game triggers nomed (new game until the first rbl visit).
+const NOMED_MIN := {"head": 156.0, "torso": 86.0, "legs": 167.0, "blood": 113.0}
+
+
+func no_med() -> bool:
+	return Run.no_med
+
+
+## Pers.organMult: the difficulty value, 0.5 while nomed.
+func _organ_mult() -> float:
+	return 0.5 if no_med() else dif_value("organ_mult")
 
 
 func _wound(part: String, dam: float) -> void:
 	if dam <= 0.0 or _dead:
 		return
 	var cur := _read_pool(part) - dam
+	if no_med() and cur < float(NOMED_MIN.get(part, 0.0)):
+		cur = float(NOMED_MIN[part])
 	if cur < 0.0:
 		cur = 0.0
 	var fatal := cur <= 0.0
@@ -1564,7 +1586,7 @@ func dopusk() -> bool:
 
 ## Pers.damage with isDie: dieDamage of an organ's max, head not doubled.
 func die_damage() -> void:
-	var dam := dif_value("die_damage") * organ_max() * dif_value("organ_mult")
+	var dam := dif_value("die_damage") * organ_max() * _organ_mult()
 	if dam <= 0.0:
 		return
 	var roll := Rng.randf(&"combat")

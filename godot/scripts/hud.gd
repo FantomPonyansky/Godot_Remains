@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const _PS := preload("res://scripts/prop_state.gd")
 const GREEN := Color("00ff99")
+const ENEMY_TIP := Color("ff4c4c")
 const MANA_TEXT := Color("9999ff")
 const YELLOW := Color("ffff33")
 const ORANGE := Color("ff9900")
@@ -33,6 +34,9 @@ const HISTORY := 200
 const _Lock := preload("res://scripts/lock_use.gd")
 const _RoomActivity := preload("res://scripts/map/room_activity.gd")
 const _RoomFlags := preload("res://scripts/map/room_flags.gd")
+const _RoomAddress := preload("res://scripts/map/room_address.gd")
+const _RoomBounds := preload("res://scripts/map/room_bounds.gd")
+const _BOSS_IDS := ["bossraider", "bossalicorn", "bossultra", "bossnecr", "bossdron", "bossencl", "thunderhead"]
 
 const XP_RECT := Rect2(3.8, 1.0, 460.0, 4.0)
 const HP_RECT := Rect2(4.35, 6.0, 228.95, 27.47)
@@ -47,6 +51,7 @@ const NUMB := {
 	"miss": {"color": Color("999999"), "size": 10},
 	"pink": {"color": Color("fab0f7"), "size": 17},
 	"status": {"color": Color("b4ff17"), "size": 10},
+	"xp": {"color": Color("ffff00"), "size": 14},
 }
 
 ## Info log lines for PipBuck Меню → Лог (World.w.log in the original).
@@ -58,15 +63,13 @@ var history: PackedStringArray = PackedStringArray()
 @onready var _blood: TextureRect = $Root/Blood
 @onready var _hp_text: Label = $Root/HpText
 @onready var _status: Label = $Root/StatusText
-@onready var _item: Label = $Root/ItemText
 @onready var _weapon: Label = $Root/WeaponName
 @onready var _holder: Label = $Root/WeaponAmmo
 @onready var _ammo_name: Label = $Root/AmmoName
 @onready var _info: RichTextLabel = $Root/InfoLog
 @onready var _prompt: Label = $Root/Prompt
+var _prompt_name: Label
 @onready var _mess: Label = $Root/Mess
-@onready var _subtitle: Label = $Root/Subtitle
-@onready var _od: Label = $Root/OdLabel
 @onready var _selector: Control = $Root/Selector
 @onready var _floats: Control = $Root/Floats
 
@@ -82,8 +85,6 @@ var _low_frame := 0.0
 var _mess_left := 0.0
 var _info_left := 0.0
 var _info_lines: PackedStringArray = PackedStringArray()
-var _item_left := 0.0
-var _hook_progress := -1.0
 var _progress := -1.0
 var _progress_at := Vector2.ZERO
 var _eye_frame := 0
@@ -123,10 +124,7 @@ func _ready() -> void:
 	if not Progression.changed.is_connected(_refresh):
 		Progression.changed.connect(_refresh)
 	_mess.visible = false
-	_subtitle.visible = false
-	_od.visible = false
 	_prompt.visible = false
-	_item.visible = false
 	_layout()
 	_refresh()
 	_after_reset.call_deferred()
@@ -152,12 +150,12 @@ func _process(delta: float) -> void:
 	_tick += delta
 	_tick_mess(delta)
 	_tick_info(delta)
-	_tick_item(delta)
 	_tick_floats(delta)
 	_tick_prompt()
 	_tick_eye()
 	_tick_blood(delta)
 	_tick_selector(delta)
+	_tick_boss()
 	_refresh_effects()
 	_refresh_weapon()
 	_refresh_status()
@@ -222,20 +220,53 @@ func show_message(text: String, down: bool = false) -> void:
 	_place_mess()
 
 
-func show_subtitle(text: String) -> void:
-	_subtitle.text = text
-	_subtitle.visible = text != ""
-	if text != "":
-		_place_tip(_subtitle, Vector2(_view().x * 0.5, _view().y - 120.0), 16, true)
-
-
-func hide_subtitle() -> void:
-	_subtitle.visible = false
-	_subtitle.text = ""
-
-
 func set_boss_hp(ratio: float) -> void:
 	_boss_ratio = clampf(ratio, 0.0, 1.0) if ratio > 0.0 else -1.0
+
+
+# Read-only HUD projection: show the highest-HP live boss in the player's
+# pixel room. Address also distinguishes twins when the land has address metadata.
+func _tick_boss() -> void:
+	if not _root.is_visible_in_tree():
+		set_boss_hp(-1.0)
+		return
+	var player := Run.local_player()
+	var land := Run.land()
+	if player == null or land == null:
+		set_boss_hp(-1.0)
+		return
+	var room := _RoomBounds.room_of(player.global_position)
+	var room_addr := _RoomAddress.at(land, room)
+	var best_hp := -1.0
+	var best_ratio := -1.0
+	for enemy in Units.enemies():
+		if not enemy is Node2D or not is_instance_valid(enemy) or not _is_boss(enemy):
+			continue
+		var boss_room := _RoomBounds.room_of(enemy.global_position)
+		var boss_addr := _RoomAddress.at(land, boss_room)
+		if boss_room != room or (room_addr != "" and boss_addr != "" and boss_addr != room_addr):
+			continue
+		if enemy.get("_dead") == true:
+			continue
+		var hp_v: Variant = enemy.get("hp")
+		var max_hp_v: Variant = enemy.get("max_hp")
+		if hp_v == null or max_hp_v == null:
+			continue
+		var hp := float(hp_v)
+		var max_hp := float(max_hp_v)
+		if hp <= 0.0 or max_hp <= 0.0 or hp < best_hp:
+			continue
+		best_hp = hp
+		best_ratio = hp / max_hp
+	set_boss_hp(best_ratio)
+
+
+func _is_boss(node: Node) -> bool:
+	var unit_id := str(node.get_meta("unit_id", ""))
+	for prefix in _BOSS_IDS:
+		if unit_id.begins_with(prefix):
+			return true
+	return false
 
 
 func set_pet_hp(ratio: float) -> void:
@@ -250,26 +281,6 @@ func set_pet_timer(secs: int) -> void:
 		return
 	_pet_secs = secs
 	_bars.queue_redraw()
-
-
-func set_ap(current: float, maximum: float) -> void:
-	if maximum <= 0.0:
-		_od.visible = false
-		return
-	_od.visible = true
-	_od.text = "%s %d" % [OriginalLines.pip("ap"), int(round(current))]
-
-
-func set_action_progress(ratio: float) -> void:
-	## Lock/hack/alarm timers set this. -1 clears the hook.
-	_hook_progress = ratio
-
-
-func set_item_line(text: String) -> void:
-	_item.text = text
-	_item.visible = text != ""
-	_item_left = 200.0 / FPS
-	_place_status()
 
 
 func float_number(world: Vector2, text: String, kind: String = "hit", source: Object = null, separate: bool = false) -> void:
@@ -759,6 +770,8 @@ func _outline(r: Rect2) -> void:
 
 func _tick_prompt() -> void:
 	_progress = -1.0
+	if _prompt_name != null:
+		_prompt_name.visible = false
 	var player := Run.local_player()
 	if player == null:
 		_prompt.visible = false
@@ -780,17 +793,49 @@ func _tick_prompt() -> void:
 	if text == "":
 		_prompt.visible = false
 		return
-	_prompt.text = text
-	_prompt.visible = true
 	var screen := _to_screen(_object_base(player, node))
 	var ratio := _action_ratio(player, node, held)
 	if ratio >= 0.0:
 		_progress = ratio
 		_progress_at = screen
-	_place_tip(_prompt, screen, 12, true)
-	var lowest := _view().y - 40.0 - _prompt.size.y
-	if _prompt.position.y > lowest:
-		_prompt.position.y = maxf(0.0, lowest)
+	# Port rule: a hostile unit's name is red; the lines under it stay green.
+	var name_line := ""
+	if node.is_in_group("enemies"):
+		var parts := text.split("\n", true, 1)
+		name_line = parts[0]
+		text = parts[1] if parts.size() > 1 else ""
+	var tips: Array[Label] = []
+	var at := screen
+	if name_line != "":
+		var tag := _name_tip()
+		tag.text = name_line
+		_place_tip(tag, at, 12, true)
+		at.y += tag.size.y
+		tips.append(tag)
+	if text != "":
+		_prompt.text = text
+		_place_tip(_prompt, at, 12, true)
+		tips.append(_prompt)
+	_prompt.visible = text != ""
+	if _prompt_name != null:
+		_prompt_name.visible = name_line != ""
+	var bottom := 0.0
+	for tip in tips:
+		bottom = maxf(bottom, tip.position.y + tip.size.y)
+	var lift := bottom - (_view().y - 40.0)
+	if lift > 0.0:
+		for tip in tips:
+			tip.position.y = maxf(0.0, tip.position.y - lift)
+
+
+## The enemy-name line of the cursor tip: a copy of the prompt, red.
+func _name_tip() -> Label:
+	if _prompt_name == null:
+		_prompt_name = _prompt.duplicate() as Label
+		_prompt_name.name = "PromptName"
+		_prompt_name.add_theme_color_override("font_color", ENEMY_TIP)
+		_prompt.add_sibling(_prompt_name)
+	return _prompt_name
 
 
 func _hide_world_bar(player: Node) -> void:
@@ -835,8 +880,6 @@ func _tip_candidates(group_name: String) -> Array:
 func _action_ratio(player: Node, node: Node, held: bool) -> float:
 	if held or player.get("_use_node") != node:
 		return -1.0
-	if _hook_progress >= 0.0:
-		return clampf(_hook_progress, 0.0, 1.0)
 	var total := int(player.get("_use_max"))
 	if total <= 0:
 		return -1.0
@@ -1007,9 +1050,6 @@ func _layout() -> void:
 	_info.size = Vector2(info_w, 140.0)
 	_info.position = Vector2(view.x - 17.5 - info_w, 14.7)
 	_place_mess()
-	if _subtitle.visible:
-		_place_tip(_subtitle, Vector2(view.x * 0.5, view.y - 120.0), 16, true)
-	_od.position = Vector2(view.x - 105.0 - _od.size.x, view.y - 28.0)
 	_selector.position = view * 0.5
 	_place_weapon_row()
 	_place_status()
@@ -1045,14 +1085,12 @@ func _place_weapon_row() -> void:
 
 func _place_status() -> void:
 	var base := 58.0 + (30.0 if _pet_ratio >= 0.0 else 0.0)
-	_item.position = Vector2(47.55, base - 8.95)
-	_status.position = Vector2(7.0, base - 8.95 + (35.0 if _item.visible else 0.0))
+	_status.position = Vector2(7.0, base - 8.95)
 
 
 func _style_labels() -> void:
 	_apply_font(_hp_text, 16, GREEN)
 	_apply_font(_status, 16, MANA_TEXT)
-	_apply_font(_item, 16, GREEN)
 	_apply_font(_weapon, 16, GREEN)
 	_apply_font(_holder, 16, GREEN)
 	_apply_font(_ammo_name, 16, GREEN)
@@ -1060,9 +1098,6 @@ func _style_labels() -> void:
 		_info.add_theme_font_override("normal_font", _font)
 	_apply_font(_prompt, 12, GREEN)
 	_apply_font(_mess, 20, GREEN)
-	_apply_font(_subtitle, 16, GREEN)
-	_apply_font(_od, 16, GREEN)
-
 
 func _apply_font(label: Label, size: int, color: Color) -> void:
 	if _font:
@@ -1107,15 +1142,6 @@ func _tick_info(delta: float) -> void:
 	_info_lines.remove_at(0)
 	_info.text = "\n".join(_info_lines)
 	_info_left = 60.0 / FPS
-
-
-func _tick_item(delta: float) -> void:
-	if _item_left <= 0.0:
-		return
-	_item_left -= delta
-	if _item_left <= 0.0:
-		_item.visible = false
-		_place_status()
 
 
 func _tick_floats(delta: float) -> void:

@@ -552,6 +552,7 @@ def make_entry(uid, src, family, keys, cell, image, weapons, forced_weapon):
         "reach": reach,
         "move_clip": locomotion(clips),
         "bullet_speed": round(bullet_speed, 2),
+        **({"snd": {"die": snd_die}} if (snd_die := src["sections"].get("snd", {}).get("die", "")) else {}),
     }
 
 

@@ -13,6 +13,7 @@ extends CharacterBody2D
 
 const _Resistances := preload("res://scripts/resistances.gd")
 const _Block := preload("res://scripts/block_destroy.gd")
+const _HpBar := preload("res://scripts/units/unit_hp_bar.gd")
 const _UnitWater := preload("res://scripts/map/unit_water.gd")
 const _UnitMassa := preload("res://scripts/unit_massa.gd")
 const _HeldWeapon := preload("res://scripts/units/held_weapon.gd")
@@ -361,6 +362,8 @@ static var _keep_plans: int = 1
 static var _sheet_lock := Mutex.new()
 static var _data_lock := Mutex.new()
 static var _prefetch_busy: int = 0
+## Sheet paths with a ResourceLoader threaded request not yet collected.
+static var _inflight: Dictionary = {}
 
 @export var max_hp: int = 60
 @export var bullet_scene: PackedScene
@@ -769,6 +772,7 @@ func _ready() -> void:
 	hp = max_hp
 	if _armor_hp <= 0.0:
 		_armor_hp = float(max_hp)
+	add_child(_HpBar.new(self))
 	Units.touch()
 	if _friendly:
 		remove_from_group("enemies")
@@ -1658,6 +1662,9 @@ static func drop_cache() -> void:
 
 ## Starts decoding the sheets of these unit ids (and the enemy data) off the main thread.
 static func prefetch(ids: Array) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not tree.root.tree_exiting.is_connected(_drop_on_quit):
+		tree.root.tree_exiting.connect(_drop_on_quit)
 	var paths: Array = []
 	var need_data := not (_catalog_loaded and _combat_loaded and _weapons_loaded)
 	var want: Array = []
@@ -1668,6 +1675,7 @@ static func prefetch(ids: Array) -> void:
 				want.append("bloat%d" % i)
 		elif id != "" and not want.has(id):
 			want.append(id)
+	_drain_orphans()
 	_sheet_epoch += 1
 	if need_data:
 		_sheet_lock.lock()
@@ -1708,23 +1716,49 @@ static func _queue_sheets(paths: Array, epoch: int) -> void:
 	for path in paths:
 		if not _sheets.has(path):
 			_sheets[path] = {"tex": null, "epoch": epoch, "frames": {}}
-			todo.append(path)
-	_prefetch_busy += todo.size()
+			if not _inflight.has(path):
+				_inflight[path] = true
+				todo.append(path)
 	_sheet_lock.unlock()
-	# ArtCache on: load during the land build; worker-thread loads stay cached.
+	# One threaded request per path; only the main thread collects it (_take_sheet).
+	# Two plain loads of one texture on different threads hit "already initialized RID".
 	for path in todo:
-		if _keep_plans == 0:
-			_prefetch_sheet(path)
-		else:
-			WorkerThreadPool.add_task(_prefetch_sheet.bind(path))
+		ResourceLoader.load_threaded_request(path, "Texture2D")
 
 
-static func _prefetch_sheet(path: String) -> void:
-	var tex := ResourceLoader.load(path) as Texture2D
+## Main thread only. Blocks until the threaded request for `path` is done.
+static func _take_sheet(path: String) -> Texture2D:
+	var tex := ResourceLoader.load_threaded_get(path) as Texture2D
 	_sheet_lock.lock()
-	if _sheets.has(path):
+	_inflight.erase(path)
+	if tex != null and _sheets.has(path):
 		_sheets[path]["tex"] = tex
-	_prefetch_busy -= 1
+	_sheet_lock.unlock()
+	return tex
+
+
+## Main thread: collect finished requests whose plan was dropped, so the loader lets them go.
+static func _drain_orphans() -> void:
+	_sheet_lock.lock()
+	var done: Array = []
+	for path in _inflight.keys():
+		if not _sheets.has(path) and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			done.append(path)
+	_sheet_lock.unlock()
+	for path in done:
+		_take_sheet(path)
+
+
+## Collect threaded loads before letting static textures go while the renderer is up.
+static func _drop_on_quit() -> void:
+	_sheet_lock.lock()
+	var paths := _inflight.keys()
+	_sheet_lock.unlock()
+	for path in paths:
+		_take_sheet(path)
+	_sheet_lock.lock()
+	_inflight.clear()
+	_sheets.clear()
 	_sheet_lock.unlock()
 
 
@@ -1816,7 +1850,10 @@ static func _sheet_path(id: String) -> String:
 
 ## False while this unit's sheet is still decoding on a worker.
 static func species_ready(id: String) -> bool:
-	if _prefetch_busy <= 0:
+	_sheet_lock.lock()
+	var idle := _prefetch_busy <= 0 and _inflight.is_empty()
+	_sheet_lock.unlock()
+	if idle:
 		return true
 	if not (_catalog_loaded and _combat_loaded and _weapons_loaded):
 		return false
@@ -1824,9 +1861,9 @@ static func species_ready(id: String) -> bool:
 	if path == "":
 		return true
 	_sheet_lock.lock()
-	var ok := not _sheets.has(path) or _sheets[path]["tex"] != null
+	var waiting := _inflight.has(path)
 	_sheet_lock.unlock()
-	return ok
+	return not waiting or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
 static func _sheet_tex(tex_name: String) -> Texture2D:
@@ -1834,11 +1871,14 @@ static func _sheet_tex(tex_name: String) -> Texture2D:
 	_sheet_lock.lock()
 	var entry: Variant = _sheets.get(path)
 	var tex: Texture2D = entry["tex"] if entry is Dictionary else null
+	var waiting := _inflight.has(path)
 	_sheet_lock.unlock()
 	if tex != null:
 		return tex
-	# ResourceLoader waits on a worker that is already decoding this path.
-	tex = load(path) as Texture2D
+	if waiting:
+		tex = _take_sheet(path)
+	else:
+		tex = load(path) as Texture2D
 	if tex == null:
 		return null
 	_sheet_lock.lock()
@@ -2583,7 +2623,8 @@ func _tick_vortex(delta: float) -> void:
 		return
 	_spawn_vortex()
 	_vortex_left -= 1
-	_vortex_wait = _ticks(500.0 / TPS)
+	# UnitBossEncl.emit 500 ticks; UnitRaider.emit (room `emit`) 300.
+	_vortex_wait = _ticks((500.0 if _fire_down else 300.0) / TPS)
 
 
 func _spawn_vortex() -> void:
@@ -2815,7 +2856,7 @@ func _begin_death() -> void:
 		_revive_left = _ticks(300.0 / TPS)
 		velocity = Vector2.ZERO
 		return
-	GameState.enemy_defeated(points)
+	GameState.enemy_defeated(points, global_position)
 	# Unit.die: an exotic death disintegrates; trup leaves a body unless the hit
 	# overkilled it past -2 * maxhp; an overkilled bloody body dissolves in blood.
 	var burn := _Desintegr.sposob(_die_tip, hp, max_hp, _trup)
@@ -2830,7 +2871,19 @@ func _begin_death() -> void:
 	elif _trup and hp > -2 * max_hp:
 		_become_corpse()
 	else:
+		_expl(blood)
 		queue_free()
+
+
+## Unit.expl on a unit that leaves no body: a blood burst over the body; UnitMonstrik adds tarakan shell.
+func _expl(blood: int) -> void:
+	var size := _body_size(self)
+	var mid := _feet(self) - Vector2(0.0, size.y * 0.5)
+	if blood >= 1 and blood <= 3:
+		Fx.blood(_feet(self), {"kind": ["blood", "gblood", "pblood"][blood - 1], "kol": int(_UnitMassa.massa(self) * 50.0),
+			"rx": size.x * 0.5, "ry": size.y * 0.5, "source": self})
+	if _species_id == "tarakan":
+		Fx.particles("shmatok", mid, {"kol": 2, "frame": 1, "source": self})
 
 
 ## sost 3: a body with fraction 0. It falls, lies in the crouching box, and can be lifted.
