@@ -731,6 +731,7 @@ func _spawn_loot(rows: Array) -> void:
 		_PS.put(node, "lock", lock)
 		_PS.put(node, "locktip", int(info.get("locktip", 1)))
 		node.set_meta("cont", cont)
+		node.set_meta("container_xp", int(str(_Registry.obj(id).get("xp", "0"))))
 		node.set_meta("items", items)
 		node.set_meta("actions", row.get("actions", []))
 		node.set_meta("eves", row.get("eves", {}))
@@ -1282,6 +1283,9 @@ func _open_loot(crate: Node, from_timer: bool = false) -> void:
 	_PS.put(crate, "opened", true)
 	_show_opened(crate)
 	_PropSfx.node_obj(crate, "open")
+	var cont := str(crate.get_meta("cont", ""))
+	if not bool(_PS.getv(crate, "loot_broken", false)) and cont != "" and cont != "empty":
+		Progression.add_container_xp(int(crate.get_meta("container_xp", 0)), float(_PS.getv(crate, "all_dif", 0.0)), _point_of(crate))
 	var spilled := _spill_contents(crate)
 	var term := _terminal_act(crate) != ""
 	if spilled == 0 and not term:
@@ -1422,6 +1426,7 @@ func sticky_box(at: Vector2, cursor: Vector2) -> Node:
 
 func _die_cont(crate: Node) -> void:
 	var looted := bool(_PS.getv(crate, "opened", false))
+	_PS.put(crate, "loot_broken", true)
 	_PS.put(crate, "lock", 0.0)
 	_PS.put(crate, "spent", true)
 	_PS.put(crate, "opened", true)

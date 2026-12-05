@@ -1,0 +1,15 @@
+---
+description: Token-saving delegation between local Ollama, Cursor Grock subagents, and the coordinator.
+alwaysApply: true
+---
+
+# Work delegation
+
+Conserve tokens. Keep bulk reading, logs, searches, and unnecessary intermediate context out of the coordinator chat.
+
+1. Use local LLM through MCP `user-ollama` only for very simple bulk work, such as reading and indexing. Ask for narrow `path:line` references; read the cited lines directly when exact code matters.
+2. For now, use Cursor `inherit` subagents for simple code edits (user, 2026-12-05; a Grock workflow may return later). Give each a narrow goal, file paths, constraints, and a clear done condition. Respect the one-writer rules; review its diff before accepting it.
+3. Edit code directly only when:
+   - doing so is cheaper than using a subagent as a middleman; or
+   - the edit requires more context than a subagent can safely handle.
+4. Do not use the local LLM for design or code edits. Keep design, user decisions, and review of delegated changes with the coordinator.

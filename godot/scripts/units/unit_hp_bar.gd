@@ -9,7 +9,7 @@ extends Node2D
 const W := 40.0
 const H := 4.0
 const ARMOR_H := 2.0
-const LIFT := 16.0
+const LIFT := 26.0
 
 var _unit: Node2D
 var _armor_max := 0.0

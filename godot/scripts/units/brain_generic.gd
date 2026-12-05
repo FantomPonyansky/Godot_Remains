@@ -88,8 +88,9 @@ func on_die() -> bool:
 	return false
 
 
+## Unit.die sndDie.
 func died() -> void:
-	pass
+	UnitFx.snd(str(u._catalog_unit(u._species_id).get("snd", {}).get("die", "")))
 
 
 func drop_loot() -> void:

@@ -73,8 +73,8 @@ Planned after the port is finished, as a separate mode: true online co-op, P2P, 
   - Beams, ladder rails and stairs draw at door depth (z −3), behind units and held objects.
   - An object's shadow draws one z below its object, so neighbours on the same plane are not shaded.
   - A shot that hits a non-sparking wall (wood, brick, earth, untagged) shows a small chip puff; the original shows nothing (`ImpactFx.popadalo` `chips`).
-  - Units show an HP bar when hurt, armoured or a hero: 40 × 4, empties from both sides to the centre, green to yellow to red, armour bar below (`units/unit_hp_bar.gd`). The original shows a plain bar only with the `hpbar` option.
-  - Enemy names in the cursor tip are red.
+  - Units show an HP bar 26 px above the head when hurt, armoured or a hero: 40 × 4, empties from both sides to the centre, green to yellow to red, armour bar below (`units/unit_hp_bar.gd`). The original shows a plain bar only with the `hpbar` option.
+  - An enemy's name in the cursor tip is red; the lines under it stay green (`hud._name_tip`).
   - Broken doors burst into 12 pieces by material, as `Box.die` does.
 
 ## Combat

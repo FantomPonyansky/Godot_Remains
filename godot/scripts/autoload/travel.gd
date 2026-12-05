@@ -80,6 +80,10 @@ var _cp_code := ""
 var _prev_cp_code := ""
 var _up_stage: Dictionary = {}
 var _loading := false
+## Script gotoland while the load screen is up (TODO 1.8). Applied when _loading clears.
+var _pending_id := ""
+var _pending_spawn := ""
+var _pending_fast := false
 ## GUIManager.vwait (visualWait): a random skill picture over "Загрузка…".
 var _wait_layer: CanvasLayer
 var _wait_box: Control
@@ -243,6 +247,9 @@ func goto_land(id: String, spawn: String = "", fast: bool = false) -> bool:
 	if id == "":
 		return false
 	if _loading:
+		_pending_id = id
+		_pending_spawn = spawn
+		_pending_fast = fast
 		# WorldState resuming a save asks for the saved land; set_state chose it.
 		if exit_state == Exit.NONE and cur_land_id != _shown_id():
 			exit_land(true)
@@ -250,10 +257,28 @@ func goto_land(id: String, spawn: String = "", fast: bool = false) -> bool:
 	if id != base_id and not GameState.dopusk():
 		_mess(_txt("nocont"))
 		return false
+	if id != base_id and Inventory.speed_shtr() >= 3:
+		_mess(_txt("nocont2"))
+		return false
 	cur_land_id = id
 	_cur_coord = spawn
 	exit_land(fast)
 	return true
+
+
+func _flush_goto() -> void:
+	if _pending_id == "" or (_pending_id == cur_land_id and _pending_spawn == ""):
+		_pending_id = ""
+		_pending_spawn = ""
+		_pending_fast = false
+		return
+	var id := _pending_id
+	var spawn := _pending_spawn
+	var fast := _pending_fast
+	_pending_id = ""
+	_pending_spawn = ""
+	_pending_fast = false
+	goto_land(id, spawn, fast)
 
 
 ## Game.beginMission: map travel.
@@ -358,6 +383,8 @@ func trigger(key: String) -> Variant:
 
 func set_trigger(key: String, value: Variant = 1) -> void:
 	triggers[key] = value
+	if key == "nomed":
+		Run.no_med = int(value) > 0
 
 
 ## Game.mReturn.
@@ -452,6 +479,7 @@ func checkpoint_activated(cp: Node, land_id: String, code: String) -> void:
 func reset_run() -> void:
 	_fresh_lands()
 	triggers = {"noreturn": 1, "nomed": 1}
+	Run.no_med = true
 	base_id = "rbl"
 	mission_id = ""
 	cur_land_id = "begin"
@@ -470,6 +498,9 @@ func reset_run() -> void:
 	_hard_dead = false
 	_close_hard_screen()
 	_loading = false
+	_pending_id = ""
+	_pending_spawn = ""
+	_pending_fast = false
 	if _black != null:
 		_black.visible = false
 		_black.color.a = 0.0
@@ -540,6 +571,7 @@ func set_state(data: Dictionary) -> void:
 			act.erase("cp_name")
 			act.erase("cp_pos")
 	triggers = (data.get("triggers", {}) as Dictionary).duplicate(true)
+	Run.no_med = int(triggers.get("nomed", 0)) > 0
 	base_id = str(data.get("base", "rbl"))
 	mission_id = str(data.get("mission", ""))
 	cur_land_id = str(data.get("land", "begin"))
@@ -575,6 +607,7 @@ func _resume_saved() -> void:
 	elif _host() != null:
 		_rebind_cp()
 		_loading = false
+		_flush_goto()
 
 
 ## The land on screen was built before the save was read: its checkpoints
@@ -747,10 +780,12 @@ func _enter_cur_land() -> void:
 
 func _entered(id: String, show_name: bool) -> void:
 	_loading = false
+	_flush_goto()
 	GameState.clear_battle()
 	if id == "rbl":
 		triggers["noreturn"] = 0
 		triggers["nomed"] = 0
+		Run.no_med = false
 		triggers["rbl_visited"] = 1
 	elif lands.has(id) and _tip(id) != "base":
 		mission_id = id

@@ -33,8 +33,12 @@ def graph(al):
         path = os.path.join(GODOT, p)
         if not p.endswith(".gd") or not os.path.exists(path):
             continue
-        lines = io.open(path, encoding="utf-8").read().splitlines()
-        src = "\n".join(l.split("#")[0] for l in lines)
+        src = io.open(path, encoding="utf-8").read()
+        # Remove whole-line comments too; a doc mention is not a dependency.
+        src = "\n".join(
+            l for l in src.splitlines() if not l.lstrip().startswith("#")
+        )
+        src = "\n".join(l.split("#")[0] for l in src.splitlines())
         deps[n] = sorted(
             o for o in al
             if o != n and re.search(r"(?<![\w.])%s\b|/root/%s\b" % (o, o), src)

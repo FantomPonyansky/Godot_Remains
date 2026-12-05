@@ -93,6 +93,11 @@ static func stamp(node: Node, id: String, stored: float, attrs: Dictionary) -> v
 	_PS.put(node, "lock_att", att)
 	_PS.put(node, "mine", mine)
 	_PS.put(node, "mine_tip", mine_tip)
+	if float(_PS.getv(node, "all_dif", -1.0)) < 0.0:
+		var all_dif := 0.0
+		if lock_i < 100:
+			all_dif = float(lock_i * 3 if tip != 1 and tip != 2 else lock_i + level * 2)
+		_PS.put(node, "all_dif", all_dif + float(mine * 2))
 	_PS.put(node, "hackable", int(tmpl.get("hack", 0)) > 0 or str(attrs.get("hack", "0")) == "1")
 	var allact := str(tmpl.get("allact", ""))
 	if attrs.has("allact"):

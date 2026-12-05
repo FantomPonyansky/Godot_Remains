@@ -77,7 +77,7 @@ Robot (robobrain, sentinel: jump jets, rockets past 160 px), turret (hidden / sw
 6. Performance shortcuts: rest skip of `move_and_slide`, shared gap scan, senses and world values computed once per frame.
 7. **No room-return reset** (user, 2026-10-28, `PORT_RULES.md`). Original `Unit.setNull`: re-entering a room after more than 2 other visits restores enemies to full HP at their start point, calm. The port leaves them as they were. Deliberate.
 
-### Not ported, or different (to fix; see `TODO.md` section 2)
+### Not ported, or different (to fix; see `TODO.md` §1.7)
 
 8. **Enemy speech bubbles** (*checked*: no `replic` outside `npc.gd` / `story_text.gd`). Original raiders and robots say lines on alert (`attack`), hearing (`ear`), finding (`find`), giving up (`vse`), levitation, grenades, damage and death, with cooldowns, via `Unit.replic` and `TextParser.repText`. The text is likely already in `text_*.xml`.
 9. **Zebra fade** (*checked*: no `shine`). Original zebras fade (`shine`, `vis.alpha`) and turn invisible to pets, turrets and NPCs when `shine` < 15; moving in the player's sight or shooting raises it; infravision shows them. Port `_invis` is only the ally invisibility cast.

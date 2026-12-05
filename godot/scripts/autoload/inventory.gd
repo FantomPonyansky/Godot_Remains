@@ -92,7 +92,10 @@ var _hard: Dictionary = {}
 var _overload_t: int:
 	get: return _inventory()._overload_t
 	set(value): _inventory()._overload_t = value
-## Pers.invMassParam results: maxSpeed (px a tick), jumpMult, shtrManaRes.
+## Pers.invMassParam results: speedShtr, maxSpeed (px a tick), jumpMult, shtrManaRes.
+var _speed_shtr: int:
+	get: return _inventory()._speed_shtr
+	set(value): _inventory()._speed_shtr = value
 var _max_speed: float:
 	get: return _inventory()._max_speed
 	set(value): _inventory()._max_speed = value
@@ -789,6 +792,7 @@ func auto_take_ok(id: String, n: int = 1) -> bool:
 ## Pers.invMassParam: overload slows you outside base and training rooms.
 func _inv_mass_param() -> void:
 	var was := _max_speed
+	_speed_shtr = 0
 	_max_speed = 100.0
 	_jump_mult = 1.0
 	_mana_res = 1.0
@@ -813,6 +817,7 @@ func _inv_mass_param() -> void:
 		shtr += 1
 	if mass(3) > max3 * 1.2:
 		shtr += 1
+	_speed_shtr = shtr
 	if not _in_safe_room():
 		if shtr >= 3:
 			_max_speed = 0.0
@@ -833,6 +838,11 @@ func _inv_mass_param() -> void:
 ## Pers.maxSpeed in px a tick: 100 is no cap, 7 is the walk speed.
 func overload_max_speed() -> float:
 	return _max_speed
+
+
+## Pers.speedShtr: overload steps; 3+ blocks travel (Game.gotoLand nocont2).
+func speed_shtr() -> int:
+	return _speed_shtr
 
 
 func overload_jump_mult() -> float:
