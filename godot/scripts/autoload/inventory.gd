@@ -42,7 +42,7 @@ const POT_USE: PackedStringArray = [
 const DURABLE_KINDS: PackedStringArray = ["melee", "lightGun", "heavyGun"]
 
 const GUN_TYPES: PackedStringArray = ["lightGun", "heavyGun"]
-const UNIQUE_TYPES: PackedStringArray = ["melee", "explosives", "internal"]
+const UNIQUE_TYPES: PackedStringArray = ["melee", "internal"]
 
 const _InventoryState := preload("res://scripts/character/inventory_state.gd")
 var _inventory_ref: _InventoryState
@@ -554,6 +554,9 @@ func _load_catalogs() -> void:
 		var kind := str(gun.get("kind", ""))
 		if kind == "magic" or bool(gun.get("spell", false)):
 			_roles[gun_id] = "spell"
+		elif kind == "explosives":
+			# WThrow.ammo = id: each grenade or mine is a stackable consumable.
+			_roles[gun_id] = "stack"
 		else:
 			_roles[gun_id] = "gun"
 		_slice[gun_id] = gun

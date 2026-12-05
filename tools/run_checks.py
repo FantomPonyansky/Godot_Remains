@@ -103,6 +103,7 @@ CHECKS = {
     "room_pool": (lambda: godot("room_pool", ["-s", "res://tests/test_room_pool.gd"]), parse_pool, 300),
     "room_codec": (lambda: [sys.executable, os.path.join(ROOT, "tools", "test_room_codec.py")], parse_codec, 300),
     "mods": (lambda: godot("mods", ["res://tests/test_mods.tscn"]), parse_check, 180),
+    "shooting_range": (lambda: godot("shooting_range", ["res://tests/test_shooting_range.tscn"]), parse_check, 180),
     "save_roundtrip": (lambda: godot("save_roundtrip", ["res://tests/save_roundtrip.tscn"]), parse_check, 240),
     "save_roundtrip_story": (lambda: godot("save_roundtrip_story", ["res://tests/save_roundtrip.tscn"], ["land=surf"]), parse_check, 240),
     "save_roundtrip_rnd": (lambda: godot("save_roundtrip_rnd", ["res://tests/save_roundtrip.tscn"], ["land=random_mane"]), parse_check, 240),

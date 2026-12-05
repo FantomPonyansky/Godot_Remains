@@ -423,6 +423,9 @@ func _on_swing(line: Line2D) -> void:
 
 
 func _wear_weapon(id: String, amount: float) -> void:
+	# Weapon.shoot / WClub.crash: training rooms freeze weapon condition.
+	if RoomFlags.env_at().get("train", false) or ScriptsEngine.alicorn:
+		return
 	if amount <= 0.0 or not _weapons.has(id):
 		return
 	var cap := float(weapon_max(id))

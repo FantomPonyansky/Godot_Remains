@@ -780,12 +780,16 @@ func _ready() -> void:
 	_apply_species()
 	if _species_id.begins_with("zebra"):
 		_zebra = _Zebra.new(self)
-	if not _friendly and _hp_mult < 1.0:
+	if not _friendly and _species_id != "training" and _hp_mult < 1.0:
 		max_hp = maxi(1, int(round(float(max_hp) * _hp_mult)))
 	hp = max_hp
 	if _armor_hp <= 0.0:
 		_armor_hp = float(max_hp)
-	add_child(_HpBar.new(self))
+	var hp_bar := _HpBar.new(self)
+	# UnitTrain.visDetails keeps the target's bar hidden even while it is hit.
+	hp_bar.visible = false
+	add_child(hp_bar)
+	hp_bar.set_process(_species_id != "training")
 	Units.touch()
 	if _friendly:
 		remove_from_group("enemies")
@@ -1534,6 +1538,9 @@ func _apply_species() -> void:
 	_apply_combat(_species_id)
 	var row := _catalog_unit(_species_id)
 	var brain_id := str(get_meta("brain", row.get("brain", "")))
+	# UnitTrain has no enemies.json art row of its own; its brain supplies the rig.
+	if brain_id == "" and _species_id == "training":
+		brain_id = "train"
 	# A phoenix placed in a land is the wild UnitPhoenix; Pets spawns the companion with meta brain.
 	if brain_id == "" and _species_id == "phoenix":
 		brain_id = "wild_phoenix"
@@ -1803,7 +1810,7 @@ static func _drop_on_quit() -> void:
 
 ## Families drawn by OTHER rigs (`assets/rigs/scenes/<id>.tscn`, tools/import_rig.py).
 ## Their old sheets are in `_trash/rig_sheets`.
-const RIG_FAMILIES := ["bloat", "bat", "slime", "fish", "dron", "vortex", "spritebot", "transmitter", "msp", "scythe", "roller", "robot", "turret"]
+const RIG_FAMILIES := ["bloat", "bat", "slime", "fish", "dron", "vortex", "spritebot", "transmitter", "msp", "scythe", "roller", "robot", "turret", "training"]
 ## Units whose OTHER rig has another name.
 const RIG_IDS := {"ttur": "tturret", "eant": "antemitter", "ebloat": "bloatemitter", "destr1": "stolp",
 		"bossdron": "megadron", "bossultra": "ultrasentinel", "bossnecr": "necrboss", "bossraider": "raiderboss"}
@@ -1842,6 +1849,9 @@ static func _ghost_frames(key: String, clips: Dictionary) -> SpriteFrames:
 
 func _setup_rig() -> bool:
 	var path := rig_path(_species_id)
+	if path == "" and has_meta("rig_name"):
+		# UnitTrain's rig lives with the NPC exports, not the enemy id table.
+		path = "res://assets/rigs/scenes/%s.tscn" % str(get_meta("rig_name"))
 	# A brain can pick another rig of the same unit (bossraider tr 2: raiderboss2).
 	if path != "" and has_meta("rig_name"):
 		path = "res://assets/rigs/scenes/%s.tscn" % str(get_meta("rig_name"))

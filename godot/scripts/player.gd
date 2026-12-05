@@ -1069,6 +1069,10 @@ func take_hit(hit: HitInfo) -> void:
 		remove_meta("_hit_tip")
 		return
 	var tip := str(get_meta("_hit_tip", ""))
+	# UnitPlayer.damage: no damage in a training room or a base.
+	var room := _Flags.env_at(global_position)
+	if room.get("train", false) or room.get("base", false):
+		return
 	var amount := _spells._shielded_amount(int(round(hit.amount)), tip)
 	if amount <= 0:
 		return

@@ -4,6 +4,7 @@ extends RefCounted
 ## p is the player body. Tick order stays in player.gd; these names forward.
 
 const _Body := preload("res://scripts/player.gd")
+const _RoomFlags := preload("res://scripts/map/room_flags.gd")
 
 var p: _Body
 
@@ -279,6 +280,7 @@ func _try_shoot() -> void:
 	if not fired:
 		_burst_left = 0
 		return
+	_refund_training_throw(w)
 	# Magazine drops only after a shot or swing actually starts.
 	_commit_magazine(w)
 	# Weapon.shoot: recoil, shell, and the vis "shoot" label. t_attack is rapid.
@@ -345,6 +347,7 @@ func _tick_throw_key(delta: float) -> void:
 			fired = _shoot_pellets(w)
 	if not fired:
 		return
+	_refund_training_throw(w)
 	_commit_magazine(w)
 	_throw_cd = p._hold_ticks(_shot_gap(w))
 	if str(w.get("id", "")) == _armed_id:
@@ -654,7 +657,8 @@ func _pay(w: Dictionary) -> bool:
 			return true
 	if kind == "explosives":
 		var toss := maxi(1, int(w.get("ammo_per_shot", 1)))
-		if GameState.try_spend_ammo(toss):
+		# WThrow constructor: ammo = id. Each throw spends one of its own items.
+		if Inventory.spend(str(w.get("id", "")), toss):
 			return true
 		_dry_fire()
 		return false
@@ -1016,7 +1020,7 @@ func _push_gun_state() -> void:
 	if p.puppet.has_method("weapon_prep"):
 		p.puppet.weapon_prep(float(_prep), _reload_ticks > 0)
 	if p.puppet.has_method("set_weapon_hidden"):
-		var thrown := str(w.get("kind", "")) == "explosives" and (_fire_cd > 0.0 or GameState.ammo < 1)
+		var thrown := str(w.get("kind", "")) == "explosives" and (_fire_cd > 0.0 or Inventory.count(str(w.get("id", ""))) < 1)
 		p.puppet.set_weapon_hidden(thrown)
 
 func _tick_prep_sound(w: Dictionary, attacking: bool) -> void:
@@ -1062,6 +1066,13 @@ func _transfer_into_mag(w: Dictionary) -> void:
 	if Inventory and Inventory.spend(ammo, take):
 		_mag_rounds[id] = have + take
 
+func _refund_training_throw(w: Dictionary) -> void:
+	if str(w.get("kind", "")) != "explosives":
+		return
+	if _RoomFlags.env_at(p.global_position).get("train", false):
+		Inventory.add(str(w.get("id", "")), maxi(1, int(w.get("ammo_per_shot", 1))))
+
+
 func _commit_magazine(w: Dictionary) -> void:
 	if not _uses_mag(w):
 		return
@@ -1075,6 +1086,10 @@ func _commit_magazine(w: Dictionary) -> void:
 	if recyc > 0.0 and str(w.get("ammo", "")) in ["batt", "energ", "crystal"] and Rng.randf(&"combat") < recyc:
 		return
 	_mag_rounds[id] = have - per
+	# Weapon.shoot: spent rounds are returned to inventory in training rooms.
+	# Shots from a magazine still need a magazine round; misses are not refunded.
+	if _RoomFlags.env_at(p.global_position).get("train", false) and _inventory_ammo(w) and not str(w.get("ammo", "")).is_empty():
+		Inventory.add(str(w.get("ammo", "")), per)
 
 func _ammo_reserve(ammo: String) -> int:
 	if ammo == "" or Inventory == null:

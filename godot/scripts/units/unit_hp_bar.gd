@@ -28,6 +28,9 @@ func _init(unit: Node2D) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_unit):
 		return
+	if str(_unit.get("_species_id")) == "training":
+		visible = false
+		return
 	var hp := float(_unit.get("hp"))
 	var max_hp := maxf(1.0, float(_unit.get("max_hp")))
 	var armor := float(_unit.get("_armor_hp"))

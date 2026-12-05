@@ -37,6 +37,9 @@ Dialogues, script commands, cutscenes (`scene` pauses the land; dialogs only tak
 
 ## Combat and effects (Phase 3)
 
+- Shooting range: `train` rooms refund spent magazine rounds and thrown explosives and preserve weapon condition. Regenerating magic still drains, while permanent mana is preserved. `train` and `base` rooms make the player immune to damage. Explosives stack in inventory, so refunds restore their count.
+- Practice dummy (`units/brain_train.gd`): 500 HP, no XP, no difficulty/room-level scaling, `train` / `trainarmor` rig and skin 20 for `tr=1`. Hits show damage numbers, but HP/armour restore without death or kill credit; the health bar stays hidden.
+
 - Status effects and traps; trap art; bear traps liftable. Rebar / spike traps: `land_props._trap_touch` (Trap.attKorp).
 - SATS: pause, hit labels, queue, undo, perks. Knockback, grenades (bounce, `bumc`, `lip`, radio `x37`), wall debris chunks.
 - Perks tested: fastreload, oak, rungun, fortune, friendly, grenader, security, spell_port.

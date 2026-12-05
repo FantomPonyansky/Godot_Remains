@@ -1804,7 +1804,7 @@ func _spawn_row_kind(row: Dictionary) -> void:
 			_MolnTrap.attach(stand, id, _Registry.obj(id), row.get("attrs", {}))
 
 
-## UnitNPC / UnitCaptive / UnitPonPon / UnitTrain: scripts/story/npc.gd.
+## UnitNPC / UnitCaptive / UnitPonPon: scripts/story/npc.gd. UnitTrain is a unit brain.
 func _spawn_npc(row: Dictionary) -> void:
 	var node: Node2D = _Npc.new()
 	node.setup(row, self)

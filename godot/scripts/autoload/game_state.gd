@@ -488,9 +488,9 @@ func pay_spell(dmagic: float, dmana: float) -> void:
 	_emit_magic()
 
 
-## Pers.manaDamage.
+## Pers.manaDamage: training protects the permanent mana bar, not regenerating magic.
 func damage_mana(amount: float) -> void:
-	if amount <= 0.0 or god:
+	if amount <= 0.0 or god or RoomFlags.env_at().get("train", false):
 		return
 	mana_hp = _mana_floor(mana_hp - amount)
 	_mana_moved()
