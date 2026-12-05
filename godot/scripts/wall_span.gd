@@ -5,8 +5,9 @@ extends StaticBody2D
 ## above char_destroy, or the hit is 0 (EMP). Otherwise the full hit comes
 ## off that cell. At 0 the cell is no longer solid and no longer blocks sight.
 ## Pieces with a wall patch leave that patch (tilePieces leavesWall). Junk does not.
-## Room-edge cells use the border rule: 10000 HP, indestructible, the border
-## block's threshold. The drawn block stays the one the room placed.
+## Cells at an exposed land edge use the border rule: 10000 HP, indestructible,
+## the border block's threshold. A border shared by rooms, and its tile stats,
+## are ordinary. Back and trial rooms keep their full border.
 
 const Catalog := preload("res://scripts/map/tile_catalog.gd")
 const _ImpactFx := preload("res://scripts/impact_fx.gd")
@@ -14,8 +15,6 @@ const _RoomFlags := preload("res://scripts/map/room_flags.gd")
 const _Outline := preload("res://scripts/map/tile_outline.gd")
 
 const TILE := 40.0
-const ROOM_W := 48
-const ROOM_H := 25
 ## Grafon bakes decals into the wall bitmap. Here each is a node, so a span keeps its newest.
 const MAX_DECALS := 96
 
@@ -87,7 +86,7 @@ func bind_grid(code: String, border: String) -> void:
 			var hard := bool(stats.indestruct)
 			var hp := int(stats.hp)
 			var thre := int(stats.thre)
-			if _on_edge(rect) and not border_stats.is_empty():
+			if _RoomFlags.map_edge(rect.get_center(), get_parent().get_parent()) and not border_stats.is_empty():
 				hard = true
 				hp = 10000
 				thre = int(border_stats.thre)
@@ -491,14 +490,6 @@ func _cell_at(world: Vector2) -> Vector2i:
 		clampi(int(floor(local.x / TILE)), 0, _cols - 1),
 		clampi(int(floor(local.y / TILE)), 0, _rows - 1)
 	)
-
-
-func _on_edge(rect: Rect2) -> bool:
-	var tx := int(floor((rect.position.x + rect.size.x * 0.5) / TILE))
-	var ty := int(floor((rect.position.y + rect.size.y * 0.5) / TILE))
-	var cx := posmod(tx, ROOM_W)
-	var cy := posmod(ty, ROOM_H)
-	return cx == 0 or cx == ROOM_W - 1 or cy == 0 or cy == ROOM_H - 1
 
 
 func _impact_point() -> Vector2:

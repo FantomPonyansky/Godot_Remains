@@ -27,6 +27,9 @@ Current features and implementation details are catalogued in `IMPLEMENTED.md`.
 
 Expand headless coverage for water, terminals, checkpoints, save / quit / load, vendors, crates, SATS, grenades and both wheels. Human play requests are only in `USER_TESTING.md`.
 
+1. `save_roundtrip_rnd`: find the unit and caller that leave `rig_view.gd` requesting an empty animation after a random-land save/load or room-streaming cycle. The save comparisons pass, but the logged animation errors fail the check.
+2. `replay_story` and `replay_arena`: both runs are internally deterministic, but enemy hashes differ from the stored goldens from tick 0. Trace the spawn/AI change; fix the regression or deliberately re-record the baselines if the new behaviour is intended. Do not treat re-recording as the fix by default.
+
 ## 3. Visual parity (look)
 
 1. Turret clips (all but the pivot and `turret0` frame 0).

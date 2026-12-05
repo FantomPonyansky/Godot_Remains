@@ -18,6 +18,7 @@ const META_GRAV := "tile_grav"
 const META_OP := "tile_op"
 const _Registry := preload("res://scripts/map/land_registry.gd")
 const _Grid := preload("res://scripts/map/room_grid.gd")
+const _Addr := preload("res://scripts/map/room_address.gd")
 
 ## ColorFilter.ColorTable.
 const COLORS := {
@@ -131,6 +132,33 @@ static func _rooms_of(land: Node) -> Array:
 
 static func cell_of(at: Vector2) -> Vector2i:
 	return Vector2i(floori(at.x / (COLS * TILE)), floori(at.y / (ROWS * TILE)))
+
+
+## A shared room border is ordinary tile, not the outer shell of the land.
+## Back and trial rooms are standalone locations: all their edges stay hard.
+static func map_edge(at: Vector2, land: Node = null) -> bool:
+	if land == null:
+		land = active_land()
+	if land == null or not land.has_meta(_Addr.META_AT):
+		return true
+	var room := cell_of(at)
+	var cell := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+	var cx := cell.x - room.x * COLS
+	var cy := cell.y - room.y * ROWS
+	if cx != 0 and cx != COLS - 1 and cy != 0 and cy != ROWS - 1:
+		return false
+	var layer := _Addr.layer_at(land, room)
+	if layer != _Addr.MAIN and layer != _Addr.SKY:
+		return true
+	if _Addr.at(land, room).is_empty():
+		return true
+	for dir_v in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var dir: Vector2i = dir_v
+		if (dir.x < 0 and cx != 0) or (dir.x > 0 and cx != COLS - 1) or (dir.y < 0 and cy != 0) or (dir.y > 0 and cy != ROWS - 1):
+			continue
+		if _Addr.at(land, room + dir).is_empty():
+			return true
+	return false
 
 
 static func active_land() -> Node:

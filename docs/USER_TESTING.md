@@ -14,6 +14,7 @@ Everything that needs a person to play the game or judge how it feels. This is t
 - [ ] Overload blocks travel: `hardinv 1`, heavy items, `land surf` from rbl shows `nocont2`.
 - [ ] Boss HP bar in a real boss room.
 - [ ] Enemy AI: speech bubbles on alert/damage/death; zebra fade, held-weapon alpha and NPC/pet/turret targeting under infravision; four throws then ramming; flyer standoff; `quiet 0..3` behavior.
+- [ ] Destructible room borders: break concrete between horizontal and vertical neighbours, confirm holes/collision/art update and persist after room streaming or save/load. Outer-map and back-room borders must remain intact.
 
 ## First full run: begin to surf
 

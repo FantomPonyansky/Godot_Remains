@@ -428,6 +428,7 @@ func _check_addresses() -> void:
 		{"lx": 2, "ly": 0, "z": 0, "x": 0, "y": 5, "sky_block": true, "sky_of": Vector2i(2, 0)},
 		{"lx": -1001, "ly": -1000, "z": 0, "x": 1, "y": 5, "sky_part": true, "sky_of": Vector2i(2, 0), "sky_i": 1, "sky_j": 0},
 		{"lx": 0, "ly": 0, "z": 0, "x": 0, "y": 7, "prob": "test"},
+		{"lx": 0, "ly": 1, "z": 0, "x": 0, "y": 1},
 	]
 	addr.stamp(land, rooms)
 	_check(addr.at(land, Vector2i(0, 0)) == "0:0:0:main", "main address")
@@ -440,9 +441,62 @@ func _check_addresses() -> void:
 	_check(addr.group_at(land, Vector2i(0, 5)) == addr.group_at(land, Vector2i(1, 5)), "sky block one group")
 	_check(addr.group_at(land, Vector2i(0, 3)) != addr.group_at(land, Vector2i(1, 3)), "back rooms apart")
 	_check(addr.at(land, Vector2i(9, 9)) == "", "no room no address")
+	_check_wall_borders(land)
 	var keys: Dictionary = preload("res://scripts/fog.gd")._cell_keys(land, {"0:1:0:back": "a", "2,3": "b", "0:9:9:main": "c"})
 	_check(keys == {"1,3": "a", "2,3": "b"}, "fog keys by address load back to cells")
 	land.free()
+
+
+func _check_wall_borders(land: Node) -> void:
+	var solids := Node2D.new()
+	solids.name = "Solids"
+	land.add_child(solids)
+	_check(_wall_hp(solids, Vector2(1900, 20)) == 1000, "shared vertical border uses tile hp")
+	_check(_wall_hp(solids, Vector2(1920, 500)) == 1000, "opposite side of shared vertical border")
+	_check(_wall_hp(solids, Vector2(500, 980)) == 1000, "shared horizontal border uses tile hp")
+	_check(_wall_hp(solids, Vector2(500, 1000)) == 1000, "opposite side of shared horizontal border")
+	_check(_wall_hp(solids, Vector2(1900, 980)) == 10000, "corner keeps its exposed edge")
+	_check(_wall_hp(solids, Vector2(1900, 1040)) == 10000, "L-shaped layout does not connect an absent room")
+	_check(_wall_hp(solids, Vector2.ZERO) == 10000, "unconnected side stays indestructible")
+	_check(_wall_hp(solids, Vector2(3800, 520)) == 10000, "unconnected right side stays indestructible")
+	_check(_wall_hp(solids, Vector2(1000, 0)) == 10000, "unconnected top stays indestructible")
+	_check(_wall_hp(solids, Vector2(1000, 1960)) == 10000, "unconnected bottom stays indestructible")
+	_check(_wall_hp(solids, Vector2(500, 500)) == 1000, "interior tile uses tile hp")
+	_check(_wall_hp(solids, Vector2(0, 3000)) == 10000, "back-room border stays indestructible")
+	_check(_wall_hp(solids, Vector2(0, 7000)) == 10000, "trial-room border stays indestructible")
+	land.set_meta(RoomFlags.META, {Vector2i.ZERO: {"destroy": true}, Vector2i(1, 0): {"destroy": true}})
+	var wall: Variant = _wall_hp(solids, Vector2(1900, 20), true)
+	for _i in 10:
+		wall.call("hit_tile", Vector2(1900, 20), 100, "DAM_PIERCE", 0)
+	_check(wall.call("solid_at", Vector2(1900, 20)) == false, "shared border takes ordinary damage")
+	land.set_meta(RoomFlags.META, {Vector2i.ZERO: {"destroy": false}, Vector2i(1, 0): {"destroy": true}})
+	var sturdy: Variant = _wall_hp(solids, Vector2(1900, 20), true)
+	sturdy.call("hit_tile", Vector2(1900, 20), 100, "DAM_PIERCE", 0)
+	_check(sturdy.call("solid_at", Vector2(1900, 20)), "desoff still protects a shared border")
+	land.set_meta(RoomFlags.META, {Vector2i.ZERO: {"destroy": true}, Vector2i(1, 0): {"destroy": true}})
+	var outside: Variant = _wall_hp(solids, Vector2.ZERO, true)
+	outside.call("hit_tile", Vector2(20, 20), 10000, "DAM_PIERCE", 0)
+	_check(outside.call("solid_at", Vector2(20, 20)), "outer border cannot be broken")
+	solids.free()
+
+
+func _wall_hp(solids: Node2D, at: Vector2, ret_body: bool = false) -> Variant:
+	var body := StaticBody2D.new()
+	body.position = at
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(40, 40)
+	shape.shape = rect
+	shape.position = Vector2(20, 20)
+	body.add_child(shape)
+	solids.add_child(body)
+	preload("res://scripts/wall_span.gd").attach(body, "C", "A")
+	body.set_meta("test_hp", body._hp[0])
+	if ret_body:
+		return body
+	var hp := int(body.get_meta("test_hp"))
+	body.free()
+	return hp
 
 
 func _script(source: String) -> GDScript:
