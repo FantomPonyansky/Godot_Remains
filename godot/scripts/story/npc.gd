@@ -506,7 +506,7 @@ func _agro_tick() -> void:
 func _alive_foe(node: Variant) -> bool:
 	if not (node is Node2D) or not is_instance_valid(node):
 		return false
-	return not (node as Node).get("_dead") == true and not (node as Node).get("_friendly") == true and (node as Node2D).visible
+	return not (node as Node).get("_dead") == true and not (node as Node).get("_friendly") == true and not bool((node as Node).get("_invis")) and not bool((node as Node).get("ai_invisible")) and (node as Node2D).visible
 
 
 func _find_cel() -> Node2D:

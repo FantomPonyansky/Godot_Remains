@@ -333,7 +333,7 @@ func find_cel(_over: bool = false) -> bool:
 		return false
 	for node in Units.near(u.global_position, RASST_VIS_EN):
 		var un := node as CharacterBody2D
-		if un == null or not un.has_method("_resist") or not _alive(un) or un.get("_invis") == true or un.has_meta("noagro"):
+		if un == null or not un.has_method("_resist") or not _alive(un) or un.get("_invis") == true or un.get("ai_invisible") == true or un.has_meta("noagro"):
 			continue
 		if str(un.get("_species_id")).contains("turret") and int(un.get("ai_state")) <= 1:
 			continue
@@ -407,7 +407,7 @@ func room_origin_of(at: Vector2) -> Vector2:
 
 
 func _vis_cel(un: Node2D) -> bool:
-	if un == null or not is_instance_valid(un):
+	if un == null or not is_instance_valid(un) or bool(un.get("_invis")) or bool(un.get("ai_invisible")):
 		return false
 	return Sight.los_clear(u.global_position + Vector2(0.0, -30.0), center_of(un), un)
 

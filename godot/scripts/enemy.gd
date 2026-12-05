@@ -28,6 +28,12 @@ const _Weapons := preload("res://scripts/enemy_weapons.gd")
 var _weapons: _Weapons
 const _Melee := preload("res://scripts/enemy_melee.gd")
 var _melee: _Melee
+const _Speech := preload("res://scripts/enemy_speech.gd")
+var _speech: _Speech
+const _Zebra := preload("res://scripts/enemy_zebra.gd")
+var _zebra: _Zebra
+## UnitZebra.invis is separate from the ally invisibility spell in _invis.
+var ai_invisible := false
 ## The decisions of a unit without a UnitBrain (units/brain_generic.gd).
 const _Generic := preload("res://scripts/units/brain_generic.gd")
 var _generic: _Generic
@@ -107,6 +113,8 @@ static var V_ANGLE: float = 0.0
 static var DETECTING: float = 0.0
 static var EAR: float = 0.0
 static var MAX_SPOK: int = 0
+## Unit.maxSpok: mercs and Enclave stay alert for 50 ticks, other units 30.
+var max_spok: int = 30
 static var SIGHT_BONUS: int = 0
 static var TARGET_MEMORY: int = 0
 static var DRIFT_INTERVAL: int = 0
@@ -681,6 +689,7 @@ func _init() -> void:
 	_senses = _Senses.new(self)
 	_weapons = _Weapons.new(self)
 	_melee = _Melee.new(self)
+	_speech = _Speech.new(self)
 	_generic = _Generic.new(self)
 	move_speed = SPEED
 	_v_konus = V_KONUS
@@ -721,6 +730,8 @@ func _init() -> void:
 	_move._porog = STEP_UP
 	_move._unit_porog = STEP_UP
 	_vision = CALM_VISION
+	max_spok = MAX_SPOK
+	_senses._detect_delay = _ticks(DETECT_DELAY / TPS * Rng.randf_range(&"ai", 0.9, 1.1))
 
 
 func _notification(what: int) -> void:
@@ -767,6 +778,8 @@ func _ready() -> void:
 	_hp_mult = _Difficulty.value("enemy_hp")
 	_senses._ear_mult = _Difficulty.value("enemy_ear")
 	_apply_species()
+	if _species_id.begins_with("zebra"):
+		_zebra = _Zebra.new(self)
 	if not _friendly and _hp_mult < 1.0:
 		max_hp = maxi(1, int(round(float(max_hp) * _hp_mult)))
 	hp = max_hp
@@ -1039,6 +1052,8 @@ func set_levitated(active: bool, target: Vector2 = Vector2.ZERO, speed: float = 
 	elif active:
 		_wake_up()
 	var was := levitated
+	if active and not was:
+		_replic("levit")
 	levitated = active
 	_lev_point = target
 	_lev_speed = speed
@@ -1081,6 +1096,15 @@ func _physics_process(delta: float) -> void:
 	_advance_ticks(delta)
 	if not _room_still_active():
 		return
+	_speech.tick()
+	if _zebra != null:
+		var zebra_alpha := _zebra.tick()
+		ai_invisible = _zebra.invis()
+		_speech.alpha = zebra_alpha
+		if is_instance_valid(anim) and _attack_left <= 0.0 and not levitated and _slow_t <= 0.0:
+			anim.modulate.a = zebra_alpha
+		if _held_weapon != null:
+			_held_weapon.modulate.a = zebra_alpha
 	_tick_ailments(delta)
 	_tick_tele()
 	if levitated:
@@ -1159,8 +1183,16 @@ func _call_is_held() -> bool:
 	return bool(call("is_held"))
 
 
+func _replic(act: String) -> void:
+	_speech.replic(act)
+
+
+func _ai_invisible() -> bool:
+	return _invis or ai_invisible
+
+
 func _cannot_fight() -> bool:
-	return _dead or levitated or _dropping or _stun_t > 0.0 or _call_is_held()
+	return GameState.enemy_act < 3 or _dead or levitated or _dropping or _stun_t > 0.0 or _call_is_held()
 
 
 func _is_calm() -> bool:
@@ -1308,6 +1340,7 @@ func _receive(hit: HitInfo) -> void:
 	var dealt := int(round(dam))
 	if dealt <= 0:
 		return
+	_replic("dam")
 	var nshok := int(round((Rng.randf(&"combat") * 0.8 + 0.2) * float(MAX_SHOK) * 4.0 * float(dealt) / maxf(1.0, float(max_hp))))
 	nshok = mini(nshok, MAX_SHOK)
 	if tt or nshok < 5:
@@ -1353,7 +1386,6 @@ func _blood_fx(dam: float, type: String, bullet: Node) -> void:
 	var at := _feet(self) + Vector2(80.0 * side + (Rng.randf(&"fx") - 0.5) * size.x * 0.5, -Rng.randf(&"fx") * size.y * 0.5 - 40.0)
 	Fx.blood(at, {"kind": "bloodexpl%d" % Rng.randi_range(&"fx", 1, 3), "mirr": 1 if side < 0.0 else 0, "source": self})
 
-
 func _apply_damage(amount: int, separate: bool = false) -> void:
 	var calm := _is_calm()
 	hp -= amount
@@ -1363,6 +1395,8 @@ func _apply_damage(amount: int, separate: bool = false) -> void:
 	get_tree().create_timer(0.08).timeout.connect(func() -> void:
 		if is_instance_valid(anim):
 			anim.modulate = _tint
+			if _zebra != null:
+				anim.modulate.a = _zebra.alpha
 	)
 	_ai().hit_anim()
 	if calm:
@@ -1506,6 +1540,7 @@ func _apply_species() -> void:
 	_brain = UnitBrains.make(brain_id)
 	if _brain != null:
 		_unit_vis = UnitBrain.vis_of(str(row.get("vis", "")))
+		_brain.max_spok = max_spok
 		_brain.setup(self, row)
 		_brain.configure()
 
@@ -1591,6 +1626,10 @@ func _apply_combat(id: String) -> void:
 		_move._opens_doors = true
 		_move._climbs_ladders = not _flying
 		_senses._wake_radius = WAKE_RADIUS
+		if id.begins_with("encl") or id.begins_with("merc"):
+			max_spok = 50
+		if id.begins_with("encl") or id.begins_with("ranger"):
+			_senses._wake_radius = 2000.0
 	elif id.begins_with("scorp") or id.begins_with("ant"):
 		# UnitMonstrik / UnitAnt brains: default surprise, short alarm shock, alarm wakes 250 around.
 		_surprise_min = BRAIN_SURPRISE_MIN
@@ -2163,6 +2202,8 @@ func _present(moving: bool) -> void:
 		anim.modulate = faded
 	elif _attack_left <= 0.0 and not levitated and _slow_t <= 0.0:
 		anim.modulate = _tint
+	if _zebra != null:
+		anim.modulate.a = _zebra.alpha
 	if _class_anim:
 		_present_class()
 		return
@@ -2489,7 +2530,7 @@ func _watch_levitation() -> void:
 		else:
 			if fight_style == "gunner" and not _thrown:
 				ai_state = ST_HOLD
-			ai_spok = MAX_SPOK + SIGHT_BONUS
+			ai_spok = max_spok + SIGHT_BONUS
 			_state_left = _ticks(float(Rng.randi_range(&"ai", FLEE_TIME_MIN, FLEE_TIME_MAX)) / TPS)
 	else:
 		ai_spok = MINE_SUSPICION
@@ -2812,6 +2853,9 @@ func _pole_release() -> void:
 func _begin_death() -> void:
 	if _dead:
 		return
+	_replic("die")
+	if _zebra != null:
+		_zebra.on_down_or_die()
 	Fx.ai(&"died", self)
 	_pole_release()
 	if _tele != null:
@@ -2841,6 +2885,8 @@ func _begin_death() -> void:
 		WorldOps.run_actions(host, die_actions)
 	if _friendly and _pet_revive:
 		_downed = true
+		if _zebra != null:
+			_zebra.on_down_or_die()
 		hp = 0
 		_revive_left = _ticks(30.0)
 		visible = false
@@ -2851,6 +2897,8 @@ func _begin_death() -> void:
 		queue_free()
 		return
 	if _revives:
+		if _zebra != null:
+			_zebra.on_down_or_die()
 		_downed = true
 		hp = 0
 		_revive_left = _ticks(300.0 / TPS)
@@ -3275,7 +3323,7 @@ func _tick_tele() -> void:
 
 
 func _alicorn_tele() -> void:
-	if not GameState.enemies_think:
+	if GameState.enemy_act < 3:
 		return
 	_t_tele += 1
 	# The || short-circuits: a calm alicorn does not search.

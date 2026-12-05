@@ -17,6 +17,7 @@ var acts_held := false
 var flips_sprite := false
 var always_active := false
 var storona := -1.0
+var _fly_float: float = 0.0
 ## The TacticsDirector's order: {kind, at}. Empty (the default policy) leaves
 ## every decision as the original's. move, regroup and fall_back steer _goal
 ## to at; hold makes pick_attack hold.
@@ -28,7 +29,8 @@ func _init(body: _Body) -> void:
 
 
 func start() -> void:
-	pass
+	if u._move._flyer:
+		_fly_float = Rng.randf(&"ai")
 
 
 func release() -> void:
@@ -68,7 +70,7 @@ func levit_pull(vel: Vector2) -> Vector2:
 	if u._track_player and u._senses._player_valid():
 		target = u._player.global_position
 	var dir := signf(target.x - u.global_position.x)
-	var cap := (u.run_speed if u.ai_spok >= u.MAX_SPOK else u.move_speed) / u.TPS
+	var cap := (u.run_speed if u.ai_spok >= u.max_spok else u.move_speed) / u.TPS
 	if dir == 0.0 or vel.x * dir >= cap:
 		return Vector2.ZERO
 	return Vector2(dir * u._levitaccel, 0.0)
@@ -119,14 +121,16 @@ func decide() -> void:
 		return
 	if u.ai_state == u.ST_SURPRISED:
 		if u._track_player:
-			u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+			u.ai_spok = u.max_spok + u.SIGHT_BONUS
 			u.ai_state = u.ST_CHASE
 		else:
 			u.ai_state = u.ST_PATROL
 	if u.ai_spok == 0:
+		if was > u.ST_PATROL and u._senses._aware:
+			u._replic("vse")
 		# Brain_Definition.stroll: units told to stay (un stay, aiTip stay) only stand.
 		u.ai_state = u.ST_PATROL if u._move._stroll and Rng.randf(&"ai") < 0.5 else u.ST_IDLE
-	elif u.ai_spok < u.MAX_SPOK:
+	elif u.ai_spok < u.max_spok:
 		u.ai_state = u.ST_SEARCH
 	else:
 		if was != u.ST_CHASE and was != u.ST_HOLD:
@@ -150,7 +154,7 @@ func pick_attack() -> int:
 	if not order.is_empty() and str(order.get("kind", "")) == "hold":
 		return u.ST_HOLD
 	var state := u.ST_CHASE
-	if u.fight_style == "gunner" and u._weapons._gunner_hold and u.ai_spok >= u.MAX_SPOK + u.HOLD_FRESH:
+	if u.fight_style == "gunner" and u._weapons._gunner_hold and u.ai_spok >= u.max_spok + u.HOLD_FRESH:
 		var range := u._ai_dist if u._raider_type else u._weapons._hold_range
 		if u._move._cel_dx * u._move._cel_dx + u._move._cel_dy * u._move._cel_dy < range * range and Rng.randf(&"ai") < u._weapons._hold_chance:
 			state = u.ST_HOLD
@@ -190,6 +194,25 @@ func act() -> bool:
 	if u._move._flyer:
 		u._move._tick_flyer()
 	if u._flying:
+		if u._move._flyer:
+			var stalk := u.ai_state > u.ST_PATROL and u._track_player and u._senses._player_valid() and u._senses._target_distance() < 500.0
+			for _i in u._frame_ticks:
+				_fly_float += 0.0512
+				if stalk:
+					u.velocity *= 0.85
+					u.velocity += Vector2(sin(_fly_float), cos(_fly_float) * 2.0) * u.TPS
+			if stalk:
+				u._weapons._aim_probes()
+				var shoot := u.fight_style != "melee" and u._weapons._chase_shot and not u._weapons._gutsy_fire
+				if u.fight_style == "melee":
+					if u._frame_ticks > 0 and not u._cannot_fight():
+						u._melee._melee_swing()
+						if u._shok <= 0:
+							u._melee._body_bite()
+				elif shoot and u._weapons._gun_ready():
+					if u._v_konus <= 0.0 or u._look(u._player) > 0.0:
+						u._weapons._shoot_at(u._player.global_position)
+				return u.velocity.length() > 8.0
 		var point := u._goal
 		if u._move._flyer and not u._track_player:
 			# UnitRaider: a calm flyer's celY is its floor line, so it sinks and lands.

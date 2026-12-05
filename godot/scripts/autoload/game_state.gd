@@ -124,8 +124,12 @@ static var BATTLE_NO_OUT := 120.0
 var t_battle: float:
 	get: return _body().t_battle
 	set(value): _body().t_battle = value
-## Debug console `quiet`. While false, enemies stay put and do not think.
-var enemies_think: bool = true
+## Debug console `quiet`: World.enemyAct, 0 none / 1 move / 2 senses / 3 attack.
+## Keep the boolean API for existing callers; false is the original full stop.
+var enemy_act: int = 3
+var enemies_think: bool:
+	get: return enemy_act > 0
+	set(value): enemy_act = 3 if value else 0
 var enemies_remaining: int = 0
 ## Crystal shield is up: dmana is 0, no regen.
 var magic_locked: bool:

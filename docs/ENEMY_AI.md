@@ -1,6 +1,6 @@
 # Enemy AI — how it works now, and how it differs from the original
 
-Written 2026-10-28 from two code reads (port: `godot/scripts/enemy.gd`, `units/unit_brain.gd`, `units/brain_*.gd`, `map/room_bounds.gd`; original: `original/reference/Remains-Source2/fe/game/domain/units/*.as`, `ai/Brain.as`, `WalkMotor.as`, `FlyMotor.as`, `GunAttack.as`). Line numbers drift; search the function name. Items in "Differences" marked *checked* were confirmed by grep; the rest come from the reads and should be checked before a fix.
+Written 2026-10-28 from two code reads (port: `godot/scripts/enemy.gd`, `units/unit_brain.gd`, `units/brain_*.gd`, `map/room_bounds.gd`; original: `original/reference/Remains-Source2/fe/game/domain/units/*.as`, `ai/Brain.as`, `WalkMotor.as`, `FlyMotor.as`, `GunAttack.as`). Line numbers drift; search the function name. The 2021 release source was checked for the former items 8–19; those are now in the behavior sections.
 
 ## Structure
 
@@ -17,7 +17,7 @@ Written 2026-10-28 from two code reads (port: `godot/scripts/enemy.gd`, `units/u
 
 Same 9 states in both (`E_AIState`; `enemy.gd` constants ~line 130): idle, patrol, search, chase, hold, surprised, flee, dash prep, dash.
 
-- `ai_spok` (`aiSpok`) is the alertness meter: 0 calm, 1–29 searching, 30+ attacking (`MAX_SPOK`).
+- `ai_spok` (`aiSpok`) is the alertness meter: 0 calm, below `max_spok` searching, at/above it attacking. Normally 30; mercs and Enclave 50.
 - When the state timer runs out, `_decide`: calm → patrol (50%, if the unit strolls) or idle for 40–90 ticks; searching → search; attacking → wake allies once, then `_pick_attack` (chase, hold or dash prep). Alert states last 100–200 ticks.
 - First sight while calm → surprised for `tupizna` ticks (40; 10 for Enclave, merc, ranger, zebra; a quarter for melee), then chase if still seen, else patrol.
 - Hit while calm → chase the hit point and wake allies.
@@ -32,7 +32,7 @@ Same 9 states in both (`E_AIState`; `enemy.gd` constants ~line 130): idle, patro
 - **Observation** (`_add_obs`, `UnitPlayer.observation`): each look adds to a meter on the player, scaled by sneak versus the enemy's `observ`, armour `visiMult`, stealth, lurking (−(2.5 + 0.5 × sneak level)) or sitting. At 20 the enemy locks on. It decays 0.1 per tick after 30 ticks with no look. One look from close fills it.
 - **Hearing** (`_listen`, `Unit.listen`): distance only, through walls. Noise × the enemy's `ear` × room ear mult. Player footsteps: full / half / quarter of `noiseRun` above 12 / 7 / 3 px per tick, silent in the air. Shots: weapon noise (laser 300, pistol 700, shotgun 1200) plus demask 500. Noise falls 20 per tick. A loud sound puts the enemy into search (`ai_spok` 29) aimed at the player ±100 px. Raiders who only heard and never saw give up below `ai_spok` 15.
 - **Alarm** (`_budilo`, `Unit.budilo`): wakes calm units of the same faction within radius × their `ear`. Raiders 500 on first alert and on a hit while calm; ants and scorpions chain 250; turrets 750. A woken unit chases a point ±125 px from the source and starts shocked (5–20 ticks).
-- Spawn detection delay 100 ticks.
+- Spawn detection delay 100 ticks, randomised ×0.9–1.1 on reset. Hellhounds also smell a player within 400 px through walls.
 
 ## Targets
 
@@ -55,7 +55,8 @@ Same 9 states in both (`E_AIState`; `enemy.gd` constants ~line 130): idle, patro
 
 ## Engage and disengage
 
-- Guns fire in hold, flee, and chase (if the type shoots while chasing). Single shots 10% per tick when seen, 3% blind. Spread 5° standing, 16° moving, 25° levitated. Snipers have no spread and never fire blind. Shock blocks single shots.
+- Guns fire in hold, flee, and chase (if the type shoots while chasing), without magazines or reloads. Single shots 10% per tick when seen, 3% blind. Spread 5° standing, 16° moving, 25° levitated. Snipers have no spread and never fire blind. Shock blocks single shots.
+- Throw weapons have four throws, then the unit switches to unarmed ramming.
 - Gunners: 70% hold when the target was seen recently and within `ai_dist` (1000); 60% hop back when closer than 200 px.
 - Melee: stop 50–100 px away, ±80 px height, swing at 30% per tick. Scorpions hold and claw.
 - Flee is **not** HP or morale. Raiders flee a grenade they can see within ~400 px (20% every 10 ticks) or a levitated mine within 400, for 20–84 ticks, still shooting.
@@ -76,20 +77,23 @@ Robot (robobrain, sentinel: jump jets, rockets past 160 px), turret (hidden / sw
 5. `_scene_pending`: guards of a room with a pending script area ignore a player outside that room until aware (surf end raiders).
 6. Performance shortcuts: rest skip of `move_and_slide`, shared gap scan, senses and world values computed once per frame.
 7. **No room-return reset** (user, 2026-10-28, `PORT_RULES.md`). Original `Unit.setNull`: re-entering a room after more than 2 other visits restores enemies to full HP at their start point, calm. The port leaves them as they were. Deliberate.
+8. **Goal hover:** port flyers aim 70 px above their goal outside the 500 px standoff. Source `UnitRaider` has no such fixed hover offset.
 
-### Not ported, or different (to fix; see `TODO.md` §1.7)
+## Former differences 8–19 (ported)
 
-8. **Enemy speech bubbles** (*checked*: no `replic` outside `npc.gd` / `story_text.gd`). Original raiders and robots say lines on alert (`attack`), hearing (`ear`), finding (`find`), giving up (`vse`), levitation, grenades, damage and death, with cooldowns, via `Unit.replic` and `TextParser.repText`. The text is likely already in `text_*.xml`.
-9. **Zebra fade** (*checked*: no `shine`). Original zebras fade (`shine`, `vis.alpha`) and turn invisible to pets, turrets and NPCs when `shine` < 15; moving in the player's sight or shooting raises it; infravision shows them. Port `_invis` is only the ally invisibility cast.
-10. **Enclave and Ranger `allLink` wake radius 2000** (*checked*: the port has no such radius; an unread `ALLIED_WAKE` const was removed 2026-10-31). The port uses 500 for every raider type.
-11. **`maxSpok` 50 for mercs and Enclave.** Port `MAX_SPOK` is a constant 30 for all, so they give up sooner.
-12. **Hellhound close sense:** original sees the player automatically inside 400 px and ignores alarms; not found in the port.
-13. **Ranger side weapon:** rocket every 50–140 ticks and gas with no target (`SideWeaponAttack`); not found by name in the port. Check.
-14. **Ant variant 3 fire breath** (`antfire`); not found by name. Check.
-15. **Magazine reload:** port enemies reload for the weapon's reload time; the original AI has no magazine reload. A grenadier out of ammo becomes an unarmed rammer in the original; not found in the port.
-16. **Flying gunners:** original raider-family flyers hover within `stalkDist` 500; the port read reports a 70 px hover above the goal. Check.
-17. **Re-aim chance:** smart units 0.9 in the original, 0.8 in the port read. Check.
-18. **Detection delay** is randomised ×0.9–1.1 on reset in the original; fixed 100 in the port.
-19. `enemyAct` has three levels in the original (eyes only / sense / attack); the port has an on/off switch (`GameState.enemies_think`).
+Checked against the 2021 source; these are now implemented:
+
+8. **Speech bubbles:** `enemy_speech.gd` reads catalog/meta `replic`, using `StoryText.bark` and a cooldown. Events: attack, hearing, lost target, giving up, calm chatter, levitation, grenades, damage and death.
+9. **Zebra fade:** `enemy_zebra.gd` owns `shine`/`shine2`, sight exposure, shooting and melee reveal, and alpha. `shine < 15` hides it from pets, turrets and NPCs; infravision, downed and dead reveal it. Red variants stay visible. Melee contact reveals only while moving in sight on the source's animate tick; it is not permanent invisibility immunity. `_invis` remains the ally spell.
+10. **Enclave/Ranger alarms:** 2000 px (`allLink`); other raiders 500 px.
+11. **Merc/Enclave alertness:** `max_spok` 50; other units 30.
+12. **Hellhound smell:** within 400 px sight score 20, through walls and regardless of facing. The earlier alarm-immunity note was wrong: 2021 `UnitHellhound` calls `budilo` normally.
+13. **Ranger side weapon:** initial 50–170 ticks, repeats 50–140; rockets need a target, gas does not.
+14. **Ant 3 fire breath:** already implemented via `antfire`.
+15. **Enemy ammunition:** ordinary enemy guns have no magazines or reload. A throw weapon has four throws (`WThrow.kolAmmo`), then the unit becomes a melee rammer.
+16. **Flying gunners:** within 500 px, velocity damping 0.85 per tick and sinusoidal drift. The 70 px goal hover remains a deliberate port movement difference.
+17. **Re-aim:** smart-unit chance 0.9 was already correct.
+18. **Detection delay:** 100 ticks × random 0.9–1.1 on reset.
+19. **Debug AI:** `GameState.enemy_act` 0 none, 1 movement, 2 senses, 3 attacks; `quiet [0..3] [land]`. `enemies_think` is a compatibility alias.
 
 Neither version gives explosions a hearing noise of their own (only the shot that fired them).

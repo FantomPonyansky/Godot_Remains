@@ -93,10 +93,12 @@ func _physics_senses(delta: float) -> bool:
 	_sense_left -= u._frame_ticks
 	if _sense_left <= 0.0:
 		_sense_left = u._ticks(u.SENSE_INTERVAL)
-		_sense()
-	u._state_left -= u._frame_ticks
-	if u._state_left <= 0.0:
-		u._decide()
+		if GameState.enemy_act >= 2:
+			_sense()
+	if GameState.enemies_think:
+		u._state_left -= u._frame_ticks
+		if u._state_left <= 0.0:
+			u._decide()
 	_refresh_overlook()
 	u._weapons._tick_reload(delta)
 	if u._frame_ticks > 0 and u._species_id == "eqd":
@@ -149,8 +151,8 @@ func _sense() -> void:
 		_track_player = true
 		_aware = true
 		u._goal = pr.global_position
-		if u.ai_spok < u.MAX_SPOK:
-			u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+		if u.ai_spok < u.max_spok:
+			u.ai_spok = u.max_spok + u.SIGHT_BONUS
 		_sync_vision()
 		return
 	# Unit.findCel skips loc.gg.invulner, which controlOff sets.
@@ -181,12 +183,13 @@ func _sense() -> void:
 			_sync_vision()
 			return
 	elif heard > 0.0:
+		u._replic("ear")
 		Fx.ai(&"heard", u, {"target": Entity.eid_of(u._player), "level": heard})
 		if _obs(u._player) >= u.MAX_OBS:
 			_track_player = false
 			u._goal = u._player.global_position + Vector2(Rng.randf_range(&"ai", -100.0, 100.0), Rng.randf_range(&"ai", -100.0, 100.0))
 		if heard > 1.0:
-			u.ai_spok = u.MAX_SPOK - 1
+			u.ai_spok = u.max_spok - 1
 			_sync_vision()
 			return
 	_lose()
@@ -208,15 +211,16 @@ func _on_seen() -> void:
 	if u._player != null and is_instance_valid(u._player):
 		AiWorld.note_seen(u.fraction, u._player, u._player.global_position)
 	if _v_konus > 0.0:
-		u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+		u.ai_spok = u.max_spok + u.SIGHT_BONUS
 		u.ai_state = u.ST_HOLD
 		u._state_left = u._ticks(Rng.randf_range(&"ai", u.ALERT_MIN, u.ALERT_MAX) / u.TPS)
 		return
 	if u._is_calm():
+		u._replic("attack")
 		u.ai_state = u.ST_SURPRISED
 		u._state_left = u._ticks(float(Rng.randi_range(&"ai", int(u._surprise_min), int(u._surprise_max))) / u.TPS)
 		return
-	u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+	u.ai_spok = u.max_spok + u.SIGHT_BONUS
 
 func _lose() -> void:
 	# Six failed looks still follow the player's real position, then the guess drifts.
@@ -230,6 +234,8 @@ func _lose() -> void:
 		Fx.ai(&"lost", u, {"at": u._goal})
 	_track_player = false
 	_unseen_looks += 1
+	if _aware and u.ai_spok > 0 and u.ai_spok < u.max_spok:
+		u._replic("find")
 	if _unseen_looks % u.DRIFT_INTERVAL == 0:
 		u._goal.x += Rng.randf_range(&"ai", -u.SEARCH_DRIFT, u.SEARCH_DRIFT)
 		u._goal.y += Rng.randf_range(&"ai", -u.SEARCH_DRIFT, u.SEARCH_DRIFT)
@@ -239,6 +245,8 @@ func _lose() -> void:
 		return
 	if not _aware and u.ai_spok < u.GIVE_UP_SPOK:
 		u.ai_spok = 0
+		if Rng.randf(&"fx") < 0.5:
+			u._replic("nope" if u.hp >= u.max_hp else "dont")
 
 func _sync_vision() -> void:
 	_vision = _calm_vision if u.ai_spok == 0 else _alert_vision
@@ -246,7 +254,7 @@ func _sync_vision() -> void:
 func _become_alert(point: Vector2) -> void:
 	_track_player = false
 	u._goal = point
-	u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+	u.ai_spok = u.max_spok + u.SIGHT_BONUS
 	u.ai_state = u.ST_CHASE
 	u._state_left = u._ticks(Rng.randf_range(&"ai", u.ALERT_MIN, u.ALERT_MAX) / u.TPS)
 	_detect_delay = 0
@@ -301,6 +309,9 @@ func _look(player: Node2D) -> float:
 	var cx := point.x - eye.x
 	var cy := point.y - eye.y
 	var r2 := cx * cx + cy * cy
+	# UnitHellhound.look: close smell sees through walls and ignores facing.
+	if u._species_id.begins_with("hellhound") and player == u._player and r2 < 400.0 * 400.0:
+		return 20.0
 	var vel := u._velocity_of(player)
 	var vis := u.PLAYER_VIS_STILL
 	if absf(vel.x) >= 2.0 * u.TPS or absf(vel.y) >= 2.0 * u.TPS:

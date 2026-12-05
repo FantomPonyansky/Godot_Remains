@@ -1,5 +1,7 @@
 # Verify kit — checks only a person can judge
 
+The complete human-testing backlog is `docs/USER_TESTING.md`. This folder holds focused launchers and verdicts; it is not the backlog itself.
+
 One folder per check. Each has a `README.md` you can follow without knowing the code, one or more double-clickable `run*.cmd`, and a `VERDICT.md` to fill in. A run drops you straight into the situation, past the main menu, in a fresh new game with the console commands it needs already applied. A FAIL names the file and function that own the fix, so it can go straight into a narrow fix.
 
 Runs use their own user folder, `tmp\verify_user\`. Your real settings and saves are never touched. Each run clears that folder's saves first. Settings you change there (controls, language) are kept for the next run.

@@ -1,18 +1,18 @@
 # TODO — plan to finish the port
 
-Open work only. Finished steps go to `IMPLEMENTED.md`; play reports go to `PLAYER_FEEDBACK.md`. Work the phases in the order of the table. Each step ends with one boot check and a note in `IMPLEMENTED.md`. Severity: **block** stops a run, **wrong** plays differently from the original, **look** visible but harmless, **check** unverified.
+Open work for the agent only. Finished steps go to `IMPLEMENTED.md`; every human play check goes to `USER_TESTING.md`; play reports go to `PLAYER_FEEDBACK.md`. Work the phases in the order of the table. Each step ends with one boot check and a note in `IMPLEMENTED.md`. Severity: **block** stops a run, **wrong** plays differently from the original, **look** visible but harmless, **check** needs an agent-run check.
 
 ## Order
 
 | # | Phase | Sections | Why this order |
 |---|---|---|---|
-| A | Correctness and save gaps | §1 | Changes combat, travel and saves; everything later is judged on top of it. |
+| A | Visual gaps | §3, §3a, §3b | Rig import is in; these are the remaining look differences. |
 | B | Visual gaps | §3, §3a, §3b | Rig import is in; these are the remaining look differences. |
 | C | Menus and PipBuck | §4 | Testers live on these screens. |
 | D | Controller, then EN/RU | §5 | Bindings are decided in `PORT_RULES.md`; this is the audit pass. |
-| E | Checks, then smoke play | §6, §2 | Soak and deviation register before a full playthrough. |
+| E | Automated checks and smoke gate | §6, §2, §7 | Soak and deviation register before human testing. |
 | F | Performance and size | §8 | Profile after behaviour stops moving. |
-| G | Steam parity, second smoke | §9, §10 | Text, languages, DLC mode, then a full run. |
+| G | Steam parity, second smoke gate | §9, §10 | Text, languages, DLC mode, then the automated smoke checks. |
 | H | Final release | §11 | Cleanup and ship. §12 waits until the port is done. |
 | — | Architecture | §13 | Runs beside A–H; every open step waits on a design or networking. |
 
@@ -23,21 +23,9 @@ Current features and implementation details are catalogued in `IMPLEMENTED.md`.
 - Keep raiders, slavers, mercs, zebras, enclave, rangers, zombies and alicorns on bitmap sheets as an exception to the rig rule (§3a). On confirmation, record it in `PORT_RULES.md`.
 - Whether large art needs Basis Universal to reduce download size, in addition to the existing BPTC textures (§8).
 
-## 1. Correctness (wrong)
+## 2. Automated smoke checks (block)
 
-1. **check** Protectron jet over walls; `pole` alicorns in the talisman trial and mtn; `pole2` shield hit (`unit_fx.gd`) in a window. Only the last was exercised on a spawned unit.
-2. **check** Overload blocks travel: `hardinv 1`, heavy items, `land surf` from rbl shows `nocont2`.
-3. **check** Boss HP bar in a real boss room.
-4. **Enemy AI differences**: the list is `docs/ENEMY_AI.md` items 8–19 (speech bubbles, zebra fade, `allLink` 2000 px wake for Enclave/Ranger, `maxSpok` 50, hellhound sight, ranger side weapon, ant fire, no-reload rammer, flyer `stalkDist`, re-aim 0.9, detection jitter, three `enemyAct` levels). The room-return reset stays omitted (`PORT_RULES.md`).
-## 2. Smoke-play `begin` to `surf` (block)
-
-Nobody has played start to finish. One run: water in the four rooms, terminals, four checkpoints, save / quit / load, a vendor, a crate, SATS, a grenade, both wheels. Open play reports are in `PLAYER_FEEDBACK.md` (2026-10-25, 2026-10-26). Check on the way:
-
-- Y on a real rune lock and on an alarm mine; prompt glyphs for R3, Share, Y.
-- Object drop shadows, indoor-door `comein`, alarm / robocell `active` frames, home-stable turrets, door autoclose, teleport spark burst.
-- Stage 2 fixes listed in `IMPLEMENTED.md` (lurk, crouch, dodge, amulet, telekinesis, rebar, stairs, PipBuck log, …): confirm each in play. Vendor important-item window is still missing (§3.11).
-- Enemy telekinesis grabbing the player (alicorn1–3, ghouls ss 2 / 7) and jumping free.
-- The player rig: lurk, swim (armour on `body_plav`), alicorn death (`dieali`), the menu / Load previews, far-leg armour under the PipBuck (verify row V-04).
+Expand headless coverage for water, terminals, checkpoints, save / quit / load, vendors, crates, SATS, grenades and both wheels. Human play requests are only in `USER_TESTING.md`.
 
 ## 3. Visual parity (look)
 
@@ -47,7 +35,7 @@ Nobody has played start to finish. One run: water in the four rooms, terminals, 
 4. Alicorn bullet look, the player alicorn's telekinetic throw, mana-overflow bulb.
 5. Fading beams follow the horn (`weap.bulCoords`).
 6. Animated debris (burning, melting, fake wall), `fx_fake` dust, electric-room flight wobble, crowbar extra wear.
-7. Swim: bubbles, water particles (armour is on the rig; check in §2).
+7. Swim: bubbles and water particles.
 8. Weapon stand draws the stored suit on the pony.
 9. Enemies page portraits.
 10. Object hint signs saved.
@@ -84,26 +72,25 @@ The other port (`C:\Users\Командор\Downloads\foe-remains-godot-master`, 
 2. Main menu `butFile` and load-row hover.
 3. Controls page: mouse icons in the key cells (symbol 943, frames 2–6).
 4. Options that only save a value: `show_favs`, `zoom100`, `err_show`.
-5. **check** Esc, Tab and pad Start in play (synthetic Esc did not trigger).
-6. Status Main tooltips: `Pers.factor` lists what changed each stat (`pip_params.gd`). Needs the port to record the source of every change (perks, skills, effects, trauma, armour).
-7. Status Main resistance rows: `pip_params._vulner` approximates the original. Check against `Pers.setParameters` / `armorParameters`.
-8. Inventory vs PipPageInv: amulet tooltip icon (`amul_*`, OTHER `Objects/Items/amulN` composed to one PNG); row sort (`sort1/2/3/nazv`, current ammo first); `ramka` frame on the held weapon, spell and suit; new-item marks `☩` / `+` and the inactive-weapon `☩`; weapon `vis_icomult`; magazine rounds in the ammo count. `pip_info.gd` skips lines whose data the port lacks: ammo damage, pierce, armour, accuracy and wear; weapon `critCh`, `destroy`, `expl_kol`, `opt.perk`, `lvl_nouse`; armour crit and radiation resist; effect requirements, addiction, the hard-inventory weight bonus and the `#1` fill.
+5. Status Main tooltips: `Pers.factor` lists what changed each stat (`pip_params.gd`). Needs the port to record the source of every change (perks, skills, effects, trauma, armour).
+6. Status Main resistance rows: `pip_params._vulner` approximates the original. Check against `Pers.setParameters` / `armorParameters`.
+7. Inventory vs PipPageInv: amulet tooltip icon (`amul_*`, OTHER `Objects/Items/amulN` composed to one PNG); row sort (`sort1/2/3/nazv`, current ammo first); `ramka` frame on the held weapon, spell and suit; new-item marks `☩` / `+` and the inactive-weapon `☩`; weapon `vis_icomult`; magazine rounds in the ammo count. `pip_info.gd` skips lines whose data the port lacks: ammo damage, pierce, armour, accuracy and wear; weapon `critCh`, `destroy`, `expl_kol`, `opt.perk`, `lvl_nouse`; armour crit and radiation resist; effect requirements, addiction, the hard-inventory weight bonus and the `#1` fill.
 
 ## 5. Controller and language
 
 1. Finish button glyph art and audit any action left unbound by `PORT_RULES.md` (Controller).
 2. The first pad press after keyboard only switches glyphs; it should also act.
 3. EN/RU audit of every screen; story key names (`keyMagic`, `keyPunch`). The main-menu about box hard-codes `Music CC-BY License` in English (`main_menu.gd`).
-4. Sky-flight feel.
+4. Audit sky-flight parameters against the original in the agent's flight probes.
 
 ## 6. Checks to build
 
 1. **Every-land soak.** For each land and trial chamber: `--headless --path godot res://scenes/game.tscn --quit-after N -- --user-dir=tmp/soak --land=<id>`, then `tp` through every room. Count script errors, missing textures and units that fell out. A few fixed seeds for generated lands.
-2. **Deviation register.** `docs/DEVIATIONS.md`: one row per known difference (what, why, evidence, owner file). "Awaiting a human check" links a `verify/` row. `PORT_RULES.md` stays the source for user decisions.
+2. **Deviation register.** `docs/DEVIATIONS.md`: one row per known difference (what, why, evidence, owner file). Human checks link to `USER_TESTING.md`. `PORT_RULES.md` stays the source for user decisions.
 
-## 7. Smoke play
+## 7. Automated smoke gate
 
-Run §2 once `run_checks` and the §6 soak run clean.
+Keep `run_checks` and the §6 soak clean before handing a build over for the checks in `USER_TESTING.md`.
 
 ## 8. Performance and size
 
@@ -133,14 +120,14 @@ Goal: playable on a weak GPU (tester: parts of the map draw as plain colour). Th
 3. DLC 1.0.4 rebalance as a mode: data overrides as a built-in mod overlay (`MODDING.md`), the 13 code changes, a new-game switch, saves tagged with the mode. Ask about the odd values first (`KNOWLEDGE_BASE.md`).
 4. Compare `pfeUI.swf` UI art against `pfe.swf`.
 
-## 10. Second smoke-play
+## 10. Second automated smoke gate
 
-A full run to an ending, controller only, in the base game; then a shorter run in the DLC mode.
+Run the automated smoke checks against the base game and the DLC mode. The human runs are in `USER_TESTING.md`.
 
 ## 11. Final release
 
 1. Remove `controls_ui.gd` and the pause panel in `pause_menu.gd` (no longer shown).
-2. Empty `_trash/` after the user checks it (`_trash/unused`, `_trash/dead_code`, `_trash/pony_frames`, …). Delete user-data probe files and `saves\slot9`.
+2. After the user approves `_trash/` in `USER_TESTING.md`, empty it and remove user-data probe files and `saves\slot9`.
 3. If an exit crash appears, give static textures without a quit hook (`weapon_vis.gd`, `weapon_fx.gd`, `units/unit_fx.gd`) the `_drop_on_quit` pattern.
 4. Export Windows and Linux, smoke-test both, update `build/TESTER_GUIDE.md`. Ship `LICENSE`, `LICENSING.md`, `ADDITIONAL_PERMISSIONS.md`, `THIRD_PARTY_NOTICES.md` in both folders.
 
@@ -185,7 +172,7 @@ User, 2026-10-30. Differs from the original (whole-tile water in `map/water_flow
 3. Buoyancy and drag for boxes and units, plus walking on ice, through the existing swim and float code.
 4. Later, and design first: reactions (gas ignition, electrolysis, condensation, freezing).
 
-Do 1 and 2 first and play-test them before 3 and 4.
+Do 1 and 2 first and test them in agent-run scenarios before 3 and 4.
 
 ## 13. Architecture
 

@@ -19,7 +19,7 @@ const LINES: PackedStringArray = [
 	"debug — Once per run, grant every magic spell, every carried weapon, and every armor, 60 rounds of each ammo type, and 3 of each of 3 items from every consumable type. Raises level, Telekinesis, and the levitation and selflevit perks to the original minimums for that magic and for air jump and hover.",
 	"lands — List the land ids from Lands.xml that land accepts.",
 	"land <id> — Go to that land the way a land exit does (fade, Game.gotoLand rules: refused with a damaged organ unless it is the base camp). A land already visited this run is kept as it was left; begin is the stable.",
-	"quiet <id> — Go to that land and stop enemy AI. Enemies already there, and any that spawn after, stay put. quiet on turns AI back on without moving. A new game turns it back on.",
+	"quiet [0|1|2|3] <id> — Go to that land and set enemyAct: 0 none, 1 move, 2 senses, 3 full combat. With no number it is 0. quiet on restores 3; a new game does too.",
 	"openland <id|all> — Open that land on the PipBuck world map (script openland), or every land.",
 	"worldmap — Open the PipBuck world map in travel mode, as the map table does.",
 	"die — Kill the player: the original death, then respawn at the last checkpoint (in hardcore, the end of the run).",
@@ -766,20 +766,26 @@ func _cmd_land(console, args: PackedStringArray) -> String:
 
 func _cmd_quiet(console, args: PackedStringArray) -> String:
 	if args.size() == 1 and args[0] == "on":
-		GameState.enemies_think = true
-		return "enemy AI on"
-	if args.size() != 1:
+		GameState.enemy_act = 3
+		return "enemy AI level 3 (full)"
+	if args.is_empty() or args.size() > 2:
 		return usage("quiet")
+	var level := 0
 	var id := args[0]
+	if args.size() == 2:
+		if not args[0].is_valid_int() or int(args[0]) < 0 or int(args[0]) > 3:
+			return usage("quiet")
+		level = int(args[0])
+		id = args[1]
 	if not _land_ids().has(id):
 		return "unknown land '%s'" % id
 	var tree: SceneTree = console.get_tree()
 	var host: Node = tree.current_scene if tree != null else null
 	if host == null or not host.has_method("goto_land"):
 		return "no game scene"
-	GameState.enemies_think = false
+	GameState.enemy_act = level
 	host.goto_land(id)
-	return "enemy AI off, going to %s" % id
+	return "enemy AI level %d, going to %s" % [level, id]
 
 
 func _cmd_openland(_console, args: PackedStringArray) -> String:

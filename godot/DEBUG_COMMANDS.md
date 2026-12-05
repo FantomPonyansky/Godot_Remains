@@ -15,7 +15,7 @@ clear — Drop the selection.
 debug — Once per run, grant every magic spell, every carried weapon, and every armor, 60 rounds of each ammo type, and 3 of each of 3 items from every consumable type. Raises level, Telekinesis, and the levitation and selflevit perks to the original minimums for that magic and for air jump and hover.
 lands — List the land ids from Lands.xml that land accepts.
 land <id> — Go to that land the way a land exit does (fade, Game.gotoLand rules: refused with a damaged organ unless it is the base camp). A land already visited this run is kept as it was left; begin is the stable.
-quiet <id> — Go to that land and stop enemy AI. Enemies already there, and any that spawn after, stay put. quiet on turns AI back on without moving. A new game turns it back on.
+quiet [0|1|2|3] <id> — Go to that land and set enemyAct: 0 none, 1 decisions and movement, 2 adds senses, 3 adds attacks. With no number it is 0. quiet on restores 3 without moving. A new game turns it back on.
 openland <id|all> — Open that land on the PipBuck world map (script openland), or every land.
 worldmap — Open the PipBuck world map in travel mode, as the map table does.
 die — Kill the player: the original death, then respawn at the last checkpoint (in hardcore, the end of the run).

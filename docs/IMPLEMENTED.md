@@ -55,6 +55,7 @@ Dialogues, script commands, cutscenes (`scene` pauses the land; dialogs only tak
 
 ## Enemies
 
+- Original AI parity: raider/robot speech bubbles (`enemy_speech.gd`), zebra shine and AI invisibility (`enemy_zebra.gd`), Enclave/Ranger 2000 px alarms, merc/Enclave alertness 50, hellhound 400 px smell, ranger side-weapon timings, four throws then unarmed ramming, flyer 500 px standoff, randomized detection delay, and `quiet [0..3]` / `GameState.enemy_act`. No enemy gun magazine reloads.
 - `enemy.gd` plus brains in `scripts/units/brain_*.gd` (`UnitBrain` base).
 - Held weapons: `units/held_weapon.gd` (child `HeldWeapon` of raider-type units) with `WeaponVis`; points from `assets/data/unit_wpos.json` (`tools/swf_export/export_unit_wpos.py`); griffon arms `assets/sprites/units/grif_arm/` (`export_grif_arm.py`). Bullets leave `HeldWeapon.muzzle()`.
 - Class animators: `enemy._present_class` with `_anim_class_of` (pony, hellhound, zombie, eqd, encl, merc, ant, monstrik); `_corpse_anim`; zombie revive in the downed branch; stunned units show `stay`.

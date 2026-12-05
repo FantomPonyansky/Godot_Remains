@@ -35,7 +35,7 @@ func _process(_delta: float) -> void:
 		_armor_max = armor
 	var has_armor := float(_unit.get("_armor_qual")) > 0.0 and _armor_max > 0.0
 	var hero := int(_unit.get_meta("hero", 0)) > 0
-	var show := hp > 0.0 and not bool(_unit.get("_dead")) and not bool(_unit.get("_invis")) \
+	var show := hp > 0.0 and not bool(_unit.get("_dead")) and not bool(_unit.get("_invis")) and not bool(_unit.get("ai_invisible")) \
 			and (hp < max_hp or hero or (has_armor and armor < _armor_max))
 	visible = show
 	if not show:
