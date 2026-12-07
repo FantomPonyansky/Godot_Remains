@@ -10,8 +10,9 @@ Everything that needs a person to play the game or judge how it feels. This is t
 
 ## Correctness
 
+- [ ] Stable 24 + Surface continuous map: level walk both directions, 400 px drop up to the original Surface tunnel, outdoor backdrop/music, save/load and legacy-Surf migration, critical/overload restrictions: [V-01](../verify/V-01_begin_exit/README.md).
 - [ ] Protectron jet over walls; `pole` alicorns in the talisman trial and mtn; `pole2` shield hit in a window. Only `pole2` was exercised on a spawned unit.
-- [ ] Overload blocks travel: `hardinv 1`, heavy items, `land surf` from rbl shows `nocont2`.
+- [ ] Overload blocks travel: `hardinv 1`, heavy items, `land surf` from rbl shows `nocont2` (also covered at the seam in V-01).
 - [ ] Boss HP bar in a real boss room.
 - [ ] Enemy AI: speech bubbles on alert/damage/death; zebra fade, held-weapon alpha and NPC/pet/turret targeting under infravision; four throws then ramming; flyer standoff; `quiet 0..3` behavior.
 - [ ] Destructible room borders: break concrete between horizontal and vertical neighbours, confirm holes/collision/art update and persist after room streaming or save/load. Outer-map and back-room borders must remain intact.

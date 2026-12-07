@@ -987,6 +987,7 @@ func _spawn_doors(doors: Array) -> void:
 		body.set_meta("indestruct", bool(row.get("indestruct", false)))
 		var room: Array = row.room
 		var cell: Array = row.cell
+		body.set_meta("land_door_key", "%s:%d,%d:%d,%d" % [id, int(room[0]), int(room[1]), int(cell[0]), int(cell[1])])
 		body.set_meta("room_x", int(room[0]))
 		body.set_meta("room_y", int(room[1]))
 		body.set_meta("cell_x", int(cell[0]))

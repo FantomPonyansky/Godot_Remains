@@ -1039,7 +1039,9 @@ static func _row(cat: String, id: String, loc: Dictionary, nx: int, ny: int, att
 		"lroom": [int(loc.lx), int(loc.ly), int(loc.z)],
 		"cell": [nx, ny],
 		"feet": _world(loc, (nx + 0.5) * TILE, (ny + 1) * TILE - 1),
-		"uid": str(attrs.get("uid", "")),
+		# Editor objects carry a unique code; hand-authored scripts may target it
+		# when uid is empty (the two Surface arrival areas do this).
+		"uid": str(attrs.get("uid", attrs.get("code", ""))),
 		"attrs": attrs,
 		"prob_room": str(loc.prob),
 	}

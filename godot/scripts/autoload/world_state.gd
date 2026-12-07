@@ -27,7 +27,8 @@ signal restored
 ## The saved spot is applied (or given up); the player stands where the save was.
 signal resumed
 
-const VERSION := 2
+const VERSION := 3
+const _BeginSurfMigration := preload("res://scripts/map/begin_surf_migration.gd")
 const RUN_VERSION := 2
 const _Mods = preload("res://scripts/mod_loader.gd")
 ## World version 2 took the 2021 room files: these lands' room pools changed, so a
@@ -300,6 +301,8 @@ func from_save(data: Dictionary) -> bool:
 	if int(data.get("version", 0)) < 1 or int(data.get("version", 0)) > VERSION:
 		push_warning("world save version %s not supported" % str(data.get("version")))
 		return false
+	if int(data.get("version", 0)) < 3:
+		data = _BeginSurfMigration.apply(data)
 	run_seed = int(data.get("run_seed", run_seed))
 	_lands = (data.get("lands", {}) as Dictionary).duplicate(true)
 	if int(data.get("version", 0)) < 2:

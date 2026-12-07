@@ -83,6 +83,8 @@ const NAMES := {
 }
 
 var _by_uid: Dictionary = {}
+var _uid_keys: Dictionary = {}
+var _allid_keys: Dictionary = {}
 var _doors: Array = []
 var _buttons: Array = []
 var _button_anchors: Dictionary = {}
@@ -152,6 +154,7 @@ func _ready() -> void:
 		_shut_wooden_walls()
 		_memory.after_doors()
 		_queue_plan()
+		_index_script_targets()
 		_memory.after_plan()
 		_spawn_near(_room_key_of(_plan_from))
 		call_deferred("_wake_areas")
@@ -359,10 +362,47 @@ func _area_dam(area: Area2D, destroy: int) -> void:
 					break
 
 
-## land.uidObjs[uid] for script steps.
+## land.uidObjs[uid] for script steps. The uid index covers every room,
+## including a generated room whose actors have not streamed in yet.
 func script_target(uid: String) -> Node:
+	_load_uid(uid)
 	var node: Variant = _by_uid.get(uid)
 	return node if node is Node and is_instance_valid(node) else null
+
+
+func _index_script_targets() -> void:
+	_uid_keys.clear()
+	_allid_keys.clear()
+	for row_v in _plan_rows:
+		if typeof(row_v) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = row_v
+		var key := "%d,%d" % [int((row.room as Array)[0]), int((row.room as Array)[1])]
+		var uid := str(row.get("uid", ""))
+		if uid != "":
+			_uid_keys[uid] = key
+		var allid := str((row.get("attrs", {}) as Dictionary).get("allid", ""))
+		if allid != "":
+			if not _allid_keys.has(allid):
+				_allid_keys[allid] = {}
+			_allid_keys[allid][key] = true
+
+
+func _load_uid(uid: String) -> void:
+	var node: Variant = _by_uid.get(uid)
+	if node is Node and is_instance_valid(node):
+		return
+	if _uid_keys.has(uid):
+		_load_script_room(str(_uid_keys[uid]))
+
+
+func _load_script_room(key: String) -> void:
+	_spawn_room(key)
+	var stream := get_parent().get_node_or_null("RoomStream")
+	if stream != null and stream.is_out(_key_room(key)):
+		# Use the same snapshot path as walking back into a streamed-out room.
+		reload_room(_key_room(key))
+		_spawn_room(key)
 
 
 ## Obj / Area / Interact / Unit command from a script step aimed at node.
@@ -424,8 +464,10 @@ func script_command(node: Node, act: String, val: String) -> void:
 
 
 ## Location.allAct(null, act, allid) for a script: objects and areas whose
-## allid matches get the command (objects with val "13").
+## allid matches get the command (objects with val "13"), anywhere in the land.
 func all_act(act: String, allid: String) -> void:
+	for key_v in _allid_keys.get(allid, {}).keys():
+		_load_script_room(str(key_v))
 	for node_v in _by_uid.values():
 		var node: Node = node_v
 		if not is_instance_valid(node) or str(_PS.getv(node, "allid", "")) != allid:

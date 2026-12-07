@@ -14,7 +14,9 @@ const RoomFile := preload("res://scripts/map/room_file.gd")
 const _Stair := preload("res://scripts/stair_slope.gd")
 const _Flags := preload("res://scripts/map/room_flags.gd")
 const _Look := preload("res://scripts/map/room_look.gd")
+const _Fon := preload("res://scripts/map/land_fon.gd")
 const _Registry := preload("res://scripts/map/land_registry.gd")
+const _Addr := preload("res://scripts/map/room_address.gd")
 const _Fog := preload("res://scripts/fog.gd")
 const _Outline := preload("res://scripts/map/tile_outline.gd")
 const _TileCanvas := preload("res://scripts/map/tile_canvas.gd")
@@ -48,6 +50,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var data: Variant = DataLib.copy(DATA)
 	if data is Dictionary:
+		# Wall cells bind before Actors exists. They need the room addresses
+		# now to tell a shared room border from the indestructible map edge.
+		_Addr.stamp(self, _plan_rooms())
 		_build(data)
 	_RoomActivity.attach(self)
 
@@ -352,6 +357,7 @@ func _add_door(parent: Node, entry: Dictionary, index: int) -> void:
 	body.set_meta("cell_x", int(at[0]))
 	body.set_meta("cell_y", int(at[1]))
 	body.set_meta("uid", uid)
+	body.set_meta("land_door_key", "%s:%d,%d:%d,%d" % [id, int(room[0]), int(room[1]), int(at[0]), int(at[1])])
 	# septum has no Interact. A placed inter="0" stays shut until it breaks.
 	body.set_meta("usable", bool(entry.get("inter", true)))
 	parent.add_child(body)
@@ -542,6 +548,8 @@ func _paint_looks() -> void:
 		envs[Vector2i(int(room.x), int(room.y))] = _Flags.row_of(room, act, "begin")
 	set_meta(_Flags.META, envs)
 	_Look.build(self, rooms, envs)
+	var fon := _Fon.attach(self, "fonDefault")
+	fon.set_cells(rooms, envs, get_meta("room_mults", {}), "tBackWall")
 
 
 func _back_rooms() -> Dictionary:

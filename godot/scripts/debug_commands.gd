@@ -1049,7 +1049,7 @@ func _cmd_surfend(console, args: PackedStringArray) -> String:
 		return "no game scene"
 	Story.set_npc_rep("calam", 0)
 	Travel.goto_land("surf", "", true)
-	_place_on_arrival(console.get_tree(), "surf", _cell_feet(11, 0, 44, 22))
+	_place_on_arrival(console.get_tree(), "begin", _cell_feet(15, 1, 44, 22))
 	return "going to the surf end"
 
 

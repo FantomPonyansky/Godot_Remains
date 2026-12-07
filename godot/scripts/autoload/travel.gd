@@ -246,6 +246,9 @@ func pass_land(id: String = "") -> void:
 func goto_land(id: String, spawn: String = "", fast: bool = false) -> bool:
 	if id == "":
 		return false
+	if id == "begin" and cur_land_id == "begin" and spawn != "" and not _loading:
+		_local_begin_move(spawn)
+		return true
 	if _loading:
 		_pending_id = id
 		_pending_spawn = spawn
@@ -264,6 +267,21 @@ func goto_land(id: String, spawn: String = "", fast: bool = false) -> bool:
 	_cur_coord = spawn
 	exit_land(fast)
 	return true
+
+
+func _local_begin_move(_coord: String) -> void:
+	# The original exit scripts still check health and carry their land act;
+	# only the separate land scene and its loading screen are gone.
+	if not GameState.dopusk():
+		_mess(_txt("nocont"))
+		return
+	if Inventory.speed_shtr() >= 3:
+		_mess(_txt("nocont2"))
+		return
+	cur_land_id = "begin"
+	if lands.has("surf"):
+		lands["begin"].merge(lands.surf, true)
+		lands_changed.emit()
 
 
 func _flush_goto() -> void:
@@ -575,6 +593,11 @@ func set_state(data: Dictionary) -> void:
 	base_id = str(data.get("base", "rbl"))
 	mission_id = str(data.get("mission", ""))
 	cur_land_id = str(data.get("land", "begin"))
+	if cur_land_id == "surf":
+		cur_land_id = "begin"
+		_cur_coord = "4:2"
+		if saved.has("surf"):
+			lands["begin"].merge(saved.surf, true)
 	_cp_code = str(data.get("cp", ""))
 	_prev_cp_code = str(data.get("prevcp", ""))
 	_hard_dead = bool(data.get("dead", false))

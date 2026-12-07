@@ -71,6 +71,8 @@ func _start_land(job: Dictionary, boot_land: String, editor_id: String) -> Strin
 		return editor_id
 	if SaveSlots.has_pending():
 		return SaveSlots.pending_land()
+	if boot_land == "surf":
+		boot_land = "begin"
 	if boot_land != "" and Travel.lands.has(boot_land):
 		return boot_land
 	if bool(UiSettings.value("game", "propusk", false)):
@@ -108,11 +110,14 @@ func goto_land(next_id: String, from_rect: Rect2 = Rect2()) -> void:
 		return
 	if from_rect.size.x >= 1.0:
 		_door_back[here] = Vector2(from_rect.position.x - 40.0, from_rect.end.y - 1.0)
-	Travel.goto_land(next_id)
+	Travel.goto_land("begin" if next_id == "surf" else next_id)
 
 
 ## Travel: show land next_id (built anew when rebuild). Returns it, or null.
 func enter_land(next_id: String, rebuild: bool) -> Node2D:
+	# Legacy world-map links and saves use surf for the merged opening land.
+	if next_id == "surf":
+		next_id = "begin"
 	if rebuild or _shown == null or _id_of(_shown) != next_id:
 		_ArtCache.drop_land_art()
 	var dest: Node2D = null
