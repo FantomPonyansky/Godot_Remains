@@ -270,14 +270,7 @@ func goto_land(id: String, spawn: String = "", fast: bool = false) -> bool:
 
 
 func _local_begin_move(_coord: String) -> void:
-	# The original exit scripts still check health and carry their land act;
-	# only the separate land scene and its loading screen are gone.
-	if not GameState.dopusk():
-		_mess(_txt("nocont"))
-		return
-	if Inventory.speed_shtr() >= 3:
-		_mess(_txt("nocont2"))
-		return
+	# Stable and Surface share one land: no travel restrictions apply here.
 	cur_land_id = "begin"
 	if lands.has("surf"):
 		lands["begin"].merge(lands.surf, true)

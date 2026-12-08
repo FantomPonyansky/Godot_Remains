@@ -130,7 +130,7 @@ Run the automated smoke checks against the base game and the DLC mode. The human
 ## 11. Final release
 
 1. Remove `controls_ui.gd` and the pause panel in `pause_menu.gd` (no longer shown).
-2. After the user approves `_trash/` in `USER_TESTING.md`, empty it and remove user-data probe files and `saves\slot9`.
+2. Developer task: inspect every top-level `_trash/` entry, identify anything needed for pending work or user review, and obtain explicit user keep/delete decisions before emptying it. Then remove user-data probe files and `saves\slot9`.
 3. If an exit crash appears, give static textures without a quit hook (`weapon_vis.gd`, `weapon_fx.gd`, `units/unit_fx.gd`) the `_drop_on_quit` pattern.
 4. Export Windows and Linux, smoke-test both, update `build/TESTER_GUIDE.md`. Ship `LICENSE`, `LICENSING.md`, `ADDITIONAL_PERMISSIONS.md`, `THIRD_PARTY_NOTICES.md` in both folders.
 

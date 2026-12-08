@@ -98,6 +98,7 @@ CHECKS = {
     "compile_all": (lambda: godot("compile_all", ["res://tests/test_compile_all.tscn"]), parse_check, 300),
     "boot_game": (lambda: godot("boot_game", ["res://scenes/game.tscn", "--quit-after", "240"]), parse_boot, 300),
     "boot_menu": (lambda: godot("boot_menu", ["res://scenes/main_menu.tscn", "--quit-after", "120"]), parse_boot, 300),
+    "tutorial_organs": (lambda: godot("tutorial_organs", ["res://tests/test_tutorial_organs.tscn"]), parse_check, 180),
     "room_xml": (lambda: godot("room_xml", ["-s", "res://tests/test_room_xml.gd"]), parse_xml, 300),
     "editor_validate": (lambda: godot("editor_validate", ["-s", "res://tests/test_editor_validate.gd"]), parse_validate, 300),
     "room_pool": (lambda: godot("room_pool", ["-s", "res://tests/test_room_pool.gd"]), parse_pool, 300),

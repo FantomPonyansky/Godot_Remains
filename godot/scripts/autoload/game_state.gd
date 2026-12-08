@@ -1456,13 +1456,17 @@ func _organ_mult() -> float:
 func _wound(part: String, dam: float) -> void:
 	if dam <= 0.0 or _dead:
 		return
+	# A failed organ must not interrupt the run before the first camp visit.
+	var protected := no_med()
 	var cur := _read_pool(part) - dam
 	if no_med() and cur < float(NOMED_MIN.get(part, 0.0)):
 		cur = float(NOMED_MIN[part])
 	if cur < 0.0:
 		cur = 0.0
-	var fatal := cur <= 0.0
-	if fatal:
+	var fatal := cur <= 0.0 and not protected
+	if protected:
+		cur = maxf(cur, 1.0)
+	elif fatal:
 		cur = 1.0
 	var prev := _stage_of(part)
 	_write_pool(part, cur)

@@ -2,6 +2,8 @@
 
 The complete human-testing backlog is `docs/USER_TESTING.md`. This folder holds focused launchers and verdicts; it is not the backlog itself.
 
+This kit contains gameplay play-tests only. Code reviews, file inspections and other developer tasks belong in the project plan.
+
 One folder per check. Each has a `README.md` you can follow without knowing the code, one or more double-clickable `run*.cmd`, and a `VERDICT.md` to fill in. A run drops you straight into the situation, past the main menu, in a fresh new game with the console commands it needs already applied. A FAIL names the file and function that own the fix, so it can go straight into a narrow fix.
 
 Runs use their own user folder, `tmp\verify_user\`. Your real settings and saves are never touched. Each run clears that folder's saves first. Settings you change there (controls, language) are kept for the next run.
@@ -30,6 +32,23 @@ The console (`~`) stays available during a check, for example `heal`, `god 1` or
 | V-10 | Checkpoint: mana, autosave, no heal |
 | V-11 | Lurking behind cover |
 | V-12 | Main menu pony animation |
+| V-13 | All 31 trial rooms: routes, mechanisms and rewards |
+| V-14 | Protectron jet and alicorn pole/shield moves |
+| V-15 | Hard-inventory overload blocks travel |
+| V-16 | Boss HP bar in an arena |
+| V-17 | Enemy AI, visibility and quiet levels |
+| V-18 | Destructible shared room borders |
+| V-19 | Tutorial quest arrows over fog and persistence |
+| V-20 | Gamepad contextual actions and glyphs |
+| V-21 | Object shadows and animations |
+| V-22 | Combat, movement and PipBuck log |
+| V-23 | Enemy telekinesis grab and escape |
+| V-24 | Player rig animation and previews |
+| V-25 | Physical pause and back input |
+| V-26 | Sky-flight feel |
+| V-27 | Exported Windows and Linux smoke test |
+
+Full-game runs are not required. Each backlog item is a focused check; use its folder's launchers to reach the situation directly.
 
 ## Collecting the verdicts
 

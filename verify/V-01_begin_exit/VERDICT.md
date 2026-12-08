@@ -8,5 +8,6 @@
 - Migration: legacy Surf entities, doors, fog, drops and ghosts use the relocated arrival cell; active player coordinates follow it too.
 - `python tools/run_checks.py --only compile_all,boot_game,save_roundtrip,save_roundtrip_story,save_migrate`: all five passed; each full round-trip 5134 / 5134; migration 10 / 10.
 - `test_begin_surf_migration.gd`: `BEGIN_SURF_MIGRATION_OK`, including the relocated arrival room.
+- 2026-12-08: the former exit no longer applies critical-organ or overload travel restrictions. `test_tutorial_organs.gd` verifies the original medical floors and no organ failure before the first camp visit, then normal organ failure afterward (11 / 11). `compile_all` and `boot_game` passed. Updated manual critical/overload walking checks remain open.
 
 The human route and visual/feel checks in `README.md` remain to be played.
