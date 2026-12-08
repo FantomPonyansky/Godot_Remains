@@ -21,6 +21,8 @@ Everything that needs a person to play the game or judge how it feels. This is t
 
 ## First full run: begin to surf
 
+- [ ] Tutorial quest arrows: appear on the prompted cabinet, wall, chest and terminals; visible above other art and unexplored fog; clear after interaction and stay cleared after room streaming and save/load.
+
 One continuous run: water in the four rooms, terminals, four checkpoints, save / quit / load, a vendor, a crate, SATS, a grenade, both wheels. Use the open reports in `PLAYER_FEEDBACK.md` and existing `verify/` launchers for focused follow-ups.
 
 - [ ] Y on a real rune lock and on an alarm mine; prompt glyphs for R3, Share, Y.

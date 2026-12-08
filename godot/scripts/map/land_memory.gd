@@ -103,6 +103,8 @@ func after_doors() -> void:
 
 
 func _restore_door(body: Node, rec: Dictionary) -> void:
+	if rec.has("sign"):
+		props.get("_signs").set_sign(body, int(rec.sign))
 	if body.has_method("restore"):
 		body.restore(rec)
 		return
@@ -270,6 +272,8 @@ func _apply(node: Node, rec: Dictionary) -> void:
 			node.call("restore", rec)
 		if bool(rec.get("open", false)) and props.has_method("_show_opened"):
 			props.call("_show_opened", node)
+	if rec.has("sign"):
+		props.get("_signs").set_sign(node, int(rec.sign))
 	if rec.has("vis"):
 		_ObjArt.set_state(node.get_node_or_null("Visual") as Sprite2D, str(rec.vis))
 	if rec.has("state") and node.has_method("load_memory"):

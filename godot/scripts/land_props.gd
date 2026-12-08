@@ -466,6 +466,7 @@ func script_command(node: Node, act: String, val: String) -> void:
 		"off":
 			_PS.put(node, "usable", false)
 		"sign":
+			# ScriptsEngine normalizes a val-less sign step's n to this value.
 			_signs.set_sign(node, int(val))
 
 
@@ -773,6 +774,10 @@ func _spawn_loot(rows: Array) -> void:
 				body.add_child(_quad(size, color, Vector2.ZERO))
 			node = body
 		node.set_meta("id", id)
+		var uid := str(row.get("uid", ""))
+		node.set_meta("uid", uid)
+		if uid != "":
+			_by_uid[uid] = node
 		if node.z_index == 0:
 			node.z_index = -2
 		node.set_meta("size", size)
@@ -2301,9 +2306,19 @@ func _load_room_index() -> void:
 
 func _attrs_at(rx: int, ry: int, cx: int, cy: int, id: String) -> Dictionary:
 	var found: Variant = _room_attrs.get("%d,%d,%d,%d,%s" % [rx, ry, cx, cy, id], {})
-	if typeof(found) != TYPE_DICTIONARY:
-		return {}
-	return found
+	if typeof(found) == TYPE_DICTIONARY and not (found as Dictionary).is_empty():
+		return found
+	# A physical sprite can be wider than the room object's declared footprint.
+	# A unique same-id object on this tile row is its room address.
+	var found_attrs: Dictionary = {}
+	for key in _room_attrs:
+		var parts: PackedStringArray = str(key).split(",")
+		if parts.size() != 5 or int(parts[0]) != rx or int(parts[1]) != ry or int(parts[3]) != cy or parts[4] != id:
+			continue
+		if absi(int(parts[2]) - cx) > 3 or not found_attrs.is_empty():
+			return {}
+		found_attrs = _room_attrs[key]
+	return found_attrs
 
 
 func _stamp_door(body: Node) -> void:
@@ -2312,6 +2327,8 @@ func _stamp_door(body: Node) -> void:
 		int(body.get_meta("room_x", 0)), int(body.get_meta("room_y", 0)),
 		int(body.get_meta("cell_x", 0)), int(body.get_meta("cell_y", 0)), id
 	)
+	# Door rows live outside Actors, so _spawn_row cannot stamp Interact.sign.
+	_signs.set_sign(body, int(str(attrs.get("sign", "0"))))
 	if _wooden_wall(body):
 		_PS.put(body, "usable", false)
 	else:
@@ -2329,10 +2346,16 @@ func _stamp_at(node: Node, id: String, stored: float, room: Array, feet: Vector2
 	var ox := rx * ROOM_W * TILE
 	var oy := ry * ROOM_H * TILE
 	var cx := int((feet.x - size.x * 0.5 - float(ox)) / float(TILE))
-	var cy := int((feet.y - float(oy) - 1.0) / float(TILE))
+	# Room obj.y is the top cell; actor feet sit one pixel above the next row.
+	var cy := int((feet.y - float(oy) + 1.0) / float(TILE)) - 1
 	var attrs := _attrs_at(rx, ry, cx, cy, id)
+	var uid := str(attrs.get("uid", ""))
+	if uid != "":
+		node.set_meta("uid", uid)
+		_by_uid[uid] = node
 	if attrs.has("cont"):
 		node.set_meta("cont", str(attrs["cont"]))
+	_signs.set_sign(node, int(str(attrs.get("sign", "0"))))
 	_Lock.stamp(node, id, stored, attrs)
 
 

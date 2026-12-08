@@ -21,6 +21,7 @@ const FIELDS: Array[String] = [
 	"all_dif", "loot_broken", "allact", "allid", "once", "act_time", "lock_key", "keyloss", "fun", "sec",
 	"user_action", "hold_use", "spent", "opened", "box_hp", "vis_state", "enabled",
 	"touched", "box_open", "close_at", "cool", "taken", "damage", "ceiling", "prize_locked",
+	"sign",
 ]
 
 const MIRROR: Array[String] = []
@@ -106,6 +107,8 @@ static func record(node: Node) -> Dictionary:
 		out["prize_locked"] = bool(getv(node, "prize_locked", false))
 	if bool(getv(node, "dead", false)):
 		out["dead"] = true
+	if hasv(node, "sign"):
+		out["sign"] = int(getv(node, "sign", 0))
 	if hasv(node, "box_hp"):
 		out["box_hp"] = float(getv(node, "box_hp", 0.0))
 	if hasv(node, "vis_state"):
@@ -138,6 +141,8 @@ static func apply_fields(node: Node, rec: Dictionary) -> void:
 		put(node, "box_open", bool(rec.box_open))
 	if rec.has("prize_locked"):
 		put(node, "prize_locked", bool(rec.prize_locked))
+	if rec.has("sign"):
+		put(node, "sign", int(rec.sign))
 	if rec.has("box_hp"):
 		put(node, "box_hp", float(rec.box_hp))
 	if rec.has("vis"):
@@ -153,6 +158,7 @@ static func door_record(node: Node) -> Dictionary:
 		"lock": float(getv(node, "lock", 0.0)),
 		"dead": bool(getv(node, "dead", false)),
 		"hp": int(getv(node, "hp", 0)),
+		"sign": int(getv(node, "sign", 0)),
 	}
 
 

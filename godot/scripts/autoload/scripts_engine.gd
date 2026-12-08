@@ -172,10 +172,14 @@ func make(data: Dictionary, owner: Node = null, tt := false) -> StoryScript:
 		var act := str(a.get("act", ""))
 		if act == "":
 			continue
+		var value := str(a.get("val", ""))
+		# Obj.command(act, val) has no n. A val-less sign step uses n.
+		if act == "sign" and not value.is_valid_int():
+			value = str(a.get("n", "0"))
 		var step := {
 			"act": act,
 			"targ": str(a.get("targ", "")),
-			"val": str(a.get("val", "")),
+			"val": value,
 			"t": int(round(float(str(a.get("t", "0"))) * FPS)) if str(a.get("t", "")) != "" else 0,
 			"n": str(a.get("n", "-1")),
 			"opt1": int(float(str(a.get("opt1", "0")))),
