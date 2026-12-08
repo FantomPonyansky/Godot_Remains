@@ -10,6 +10,8 @@ Everything that needs a person to play the game or judge how it feels. This is t
 
 ## Correctness
 
+- [ ] Trial-room parity: buttons1 turret sweep and button-fired shots, buttons7 moving targets, moln lightning, director alarm, w_raiders waves, doors and prizes. Automated checks passed turret fire/sweep, buttons1 completion and wave progression; buttons7 state after terminal travel still needs confirmation.
+
 - [ ] Stable 24 + Surface continuous map: level walk both directions, 400 px drop up to the original Surface tunnel, outdoor backdrop/music, save/load and legacy-Surf migration, critical/overload restrictions: [V-01](../verify/V-01_begin_exit/README.md).
 - [ ] Protectron jet over walls; `pole` alicorns in the talisman trial and mtn; `pole2` shield hit in a window. Only `pole2` was exercised on a spawned unit.
 - [ ] Overload blocks travel: `hardinv 1`, heavy items, `land surf` from rbl shows `nocont2` (also covered at the seam in V-01).

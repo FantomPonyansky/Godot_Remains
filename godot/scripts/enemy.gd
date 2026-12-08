@@ -2432,7 +2432,18 @@ static func _room_of(at: Vector2) -> Vector2i:
 
 
 static func _room_near(room: Vector2i) -> bool:
+	var actors := _actors()
+	if actors != null:
+		var bounds := actors.get_node_or_null("RoomBounds")
+		if bounds != null and bounds.has_method("is_active"):
+			return bool(bounds.is_active(room))
 	return absi(room.x - AiWorld.room.x) <= ACTIVE_REACH and absi(room.y - AiWorld.room.y) <= ACTIVE_REACH
+
+
+static func _actors() -> Node:
+	var p := Run.local_player()
+	var tree := p.get_tree() if p != null else null
+	return tree.get_first_node_in_group("land_props") if tree != null else null
 
 
 ## Only the player's Location runs in the original. Here the player's room and its

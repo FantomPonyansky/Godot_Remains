@@ -266,6 +266,8 @@ func _apply(node: Node, rec: Dictionary) -> void:
 		node.call("apply_land", rec)
 	else:
 		_PS.apply_fields(node, rec)
+		if node.has_method("restore"):
+			node.call("restore", rec)
 		if bool(rec.get("open", false)) and props.has_method("_show_opened"):
 			props.call("_show_opened", node)
 	if rec.has("vis"):

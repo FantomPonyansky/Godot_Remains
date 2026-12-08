@@ -365,9 +365,14 @@ func _area_dam(area: Area2D, destroy: int) -> void:
 ## land.uidObjs[uid] for script steps. The uid index covers every room,
 ## including a generated room whose actors have not streamed in yet.
 func script_target(uid: String) -> Node:
+	if uid == "":
+		return null
 	_load_uid(uid)
 	var node: Variant = _by_uid.get(uid)
-	return node if node is Node and is_instance_valid(node) else null
+	if not is_instance_valid(node) or not node is Node:
+		_by_uid.erase(uid)
+		return null
+	return node as Node
 
 
 func _index_script_targets() -> void:
@@ -390,8 +395,9 @@ func _index_script_targets() -> void:
 
 func _load_uid(uid: String) -> void:
 	var node: Variant = _by_uid.get(uid)
-	if node is Node and is_instance_valid(node):
+	if is_instance_valid(node) and node is Node:
 		return
+	_by_uid.erase(uid)
 	if _uid_keys.has(uid):
 		_load_script_room(str(_uid_keys[uid]))
 
@@ -861,6 +867,9 @@ func _spawn_buttons(rows: Array) -> void:
 		else:
 			node.add_child(_quad(Vector2(18, 18), Color(0.75, 0.25, 0.2), Vector2(-9, -18)))
 		node.set_meta("feet", at)
+		node.set_meta("uid", str(row.get("uid", "")))
+		if str(row.get("uid", "")) != "":
+			_by_uid[str(row.uid)] = node
 		node.set_meta("actions", row.get("actions", []))
 		node.set_meta("eves", row.get("eves", {}))
 		node.set_meta("autoclose", int(row.get("autoclose", 0)))
@@ -878,6 +887,12 @@ func _spawn_buttons(rows: Array) -> void:
 		node.add_to_group("tk_use")
 		if bool(row.get("bullet", false)):
 			node.add_to_group("actdam")
+		if not (row.get("move", {}) as Dictionary).is_empty():
+			var mover := Node.new()
+			mover.name = "ObjectMover"
+			mover.set_script(preload("res://scripts/map/object_mover.gd"))
+			node.add_child(mover)
+			mover.setup(node, row)
 
 
 ## Box vis<id> (texture1.swf) with its registration point from term_anchors.json.
@@ -954,6 +969,10 @@ func _box_act(node: Node) -> void:
 			_shutters.append(node)
 		var eve := "open" if open else "close"
 		run_actions(eves.get(eve, []), "", node, eve)
+	# Interact.actOsn / command("dam") check the room's probation before scrAct.
+	var trial := trial_at(node.global_position) if node is Node2D else null
+	if trial != null:
+		trial.check()
 	run_actions(node.get_meta("actions", []), "", node)
 
 
@@ -1776,6 +1795,8 @@ func _spawn_row_kind(row: Dictionary) -> void:
 					"id": row.id,
 					"feet": row.feet,
 					"room": row.room,
+					"uid": row.uid,
+					"move": row.get("move", {}),
 					"bullet": str(row.id) == "knop2",
 					"actions": _acts(row, [""]),
 					"eves": _box_eves(row),

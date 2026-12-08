@@ -100,6 +100,10 @@ static func record(node: Node) -> Dictionary:
 		out["dif"] = float(getv(node, "all_dif", -1.0))
 	if bool(getv(node, "opened", false)):
 		out["open"] = true
+	if hasv(node, "box_open"):
+		out["box_open"] = bool(getv(node, "box_open", false))
+	if hasv(node, "prize_locked"):
+		out["prize_locked"] = bool(getv(node, "prize_locked", false))
 	if bool(getv(node, "dead", false)):
 		out["dead"] = true
 	if hasv(node, "box_hp"):
@@ -130,6 +134,10 @@ static func apply_fields(node: Node, rec: Dictionary) -> void:
 		put(node, "dead", true)
 		put(node, "spent", true)
 		put(node, "loot_broken", true)
+	if rec.has("box_open"):
+		put(node, "box_open", bool(rec.box_open))
+	if rec.has("prize_locked"):
+		put(node, "prize_locked", bool(rec.prize_locked))
 	if rec.has("box_hp"):
 		put(node, "box_hp", float(rec.box_hp))
 	if rec.has("vis"):
