@@ -60,14 +60,26 @@ func take_hit(hit: HitInfo) -> void:
 
 func _ready() -> void:
 	_PS.absorb(self)
+	if has_meta("actions"):
+		var pic := get_node_or_null("Visual")
+		if pic != null:
+			var art := preload("res://scripts/map/obj_art.gd")
+			art.set_state(pic, "open" if box_open else "close")
 
 
 func snapshot() -> Dictionary:
-	return _PS.record(self)
+	var out := _PS.record(self)
+	var mover := get_node_or_null("ObjectMover")
+	if mover != null:
+		out["state"] = mover.memory_state()
+	return out
 
 
 func restore(d: Dictionary) -> void:
 	_PS.apply_fields(self, d)
+	var mover := get_node_or_null("ObjectMover")
+	if mover != null and d.has("state"):
+		mover.load_memory(d.state)
 
 
 func land_record() -> Dictionary:

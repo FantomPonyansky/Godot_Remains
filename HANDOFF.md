@@ -8,7 +8,8 @@ Godot 4.7.2 port of Fallout Equestria: Remains (Flash). Goal: a faithful port wi
 |---|---|
 | `docs/KNOWLEDGE_BASE.md` | The original: versions (2021, Steam base, DLC), sources, art ids, AS3 mechanics, wiki check, "looks like a bug, is original". |
 | `docs/IMPLEMENTED.md` | What the port has, by system, and where the code is. Gotchas at the end. |
-| `docs/TODO.md` | Step-by-step plan to finish, with phase status. §13 is the architecture refactoring (co-op readiness, liquid/gas, modding, endless maps, enemy directors): current state and open steps. |
+| `docs/TODO.md` | Open work for the agent. §13 is the architecture refactoring (co-op readiness, liquid/gas, modding, endless maps, enemy directors). |
+| `docs/USER_TESTING.md` | Every check that needs a human to play or judge feel. Keep all such requests here, not in plans. |
 | `docs/PLAYER_FEEDBACK.md` | Reports from play and their status. |
 | `docs/PORT_RULES.md` | User decisions that differ from the original. Do not revert them. |
 | `docs/ENEMY_AI.md` | Enemy behaviour now (states, senses, targets, movement, engage / disengage) and the list of differences from the original. |
@@ -20,7 +21,7 @@ Godot 4.7.2 port of Fallout Equestria: Remains (Flash). Goal: a faithful port wi
 | `docs/MULTIPLAYER_PLAN.md` | Step-by-step refactoring plan for online co-op (after the port). `TODO.md` §13 schedules what is left of it. |
 | `docs/EDITOR_PORT_PLAN.md` | Room editor plan. Debug `map_builder` is retired in `_trash/map_builder/`. |
 | `godot/DEBUG_COMMANDS.md` | Console commands. Update whenever they change. |
-| `verify/README.md` | Human verify kit: one folder per hand check with a launcher straight into the situation and a verdict file. A "Verify in play" note in `PLAYER_FEEDBACK.md` should get a row here. |
+| `verify/README.md` | Human verify kit: one folder per hand check with a launcher straight into the situation and a verdict file. The backlog is `docs/USER_TESTING.md`; "Verify in play" reports in `PLAYER_FEEDBACK.md` should be linked there. |
 | `build/TESTER_GUIDE.md`, `build/TESTER_IDS.md` | Tester onboarding and ID lists (copied into `build/windows`, `build/linux`). |
 
 After each chunk of work: update `IMPLEMENTED.md`, tick `TODO.md`, and answer `PLAYER_FEEDBACK.md` rows it touches. New user decisions go to `PORT_RULES.md`; new facts about the original go to `KNOWLEDGE_BASE.md`.

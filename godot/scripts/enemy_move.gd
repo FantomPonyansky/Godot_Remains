@@ -198,6 +198,8 @@ func _physics_move(delta: float) -> void:
 	u._present(moving)
 
 func _patrol() -> bool:
+	if u._frame_ticks > 0 and u._ai_tick % 10 == 0 and Rng.randf(&"ai") < 0.01:
+		u._replic("neutral")
 	if _climb and u.wall_check.is_colliding():
 		_climbing = true
 		return _climb_step()
@@ -315,7 +317,7 @@ func _speed_cap() -> float:
 		return spd_run * u.FLEE_SPEED
 	if u.ai_state == u.ST_DASH:
 		return spd_run * u.DASH_SPEED
-	var running := _runs_alert or (_runs_seen and u.ai_spok >= u.MAX_SPOK)
+	var running := _runs_alert or (_runs_seen and u.ai_spok >= u.max_spok)
 	var cap := move_speed if move_speed > 0.0 else u.SPEED
 	if running and run_speed > 0.0:
 		cap = run_speed
@@ -628,8 +630,10 @@ func _low_ceiling() -> bool:
 
 
 func _flee(dx: float) -> void:
+	u._speech.t_replic -= 20
+	u._replic("grenade")
 	u.ai_state = u.ST_FLEE
-	u.ai_spok = u.MAX_SPOK + u.SIGHT_BONUS
+	u.ai_spok = u.max_spok + u.SIGHT_BONUS
 	u._state_left = u._ticks(float(Rng.randi_range(&"ai", u.FLEE_TIME_MIN, u.FLEE_TIME_MAX)) / u.TPS)
 	if dx > u.FLEE_SLACK:
 		_flee_dir = -1.0
@@ -945,7 +949,7 @@ func _tick_flyer() -> void:
 
 func _fly_toward(point: Vector2, shoot: bool) -> bool:
 	var to := point - u.global_position
-	var spd := run_speed if run_speed > 0.0 and u.ai_spok >= u.MAX_SPOK else move_speed
+	var spd := run_speed if run_speed > 0.0 and u.ai_spok >= u.max_spok else move_speed
 	if _loose_fly or spd <= 0.0:
 		spd = move_speed if move_speed > 0.0 else u.SPEED
 	if to.length() > 28.0:
@@ -960,7 +964,7 @@ func _fly_toward(point: Vector2, shoot: bool) -> bool:
 			u._melee._melee_swing()
 			if u._shok <= 0:
 				u._melee._body_bite()
-	elif shoot and u._track_player and u._senses._player_valid() and u._weapons._gun_ready():
+	elif shoot and GameState.enemy_act >= 3 and u._track_player and u._senses._player_valid() and u._weapons._gun_ready():
 		var in_reach := not u._species_id.begins_with("bloat") or u._senses._target_distance() <= u._melee._attack_reach
 		if in_reach and (u._v_konus <= 0.0 or u._look(u._player) > 0.0):
 			u._weapons._shoot_at(u._player.global_position)

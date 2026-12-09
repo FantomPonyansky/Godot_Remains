@@ -137,7 +137,7 @@ func otryv() -> void:
 		cur.find_cel = false
 		var xp := int(u.get("points"))
 		if xp > 0:
-			Progression.add_kill_xp(xp)
+			Progression.add_kill_xp(xp, (u as Node2D).global_position)
 		u.set("points", 0)
 	u.set("fixed_post", false)
 
@@ -179,11 +179,11 @@ func _sided() -> bool:
 func _find_hostile() -> bool:
 	if float(u.get("_detect_delay")) > 0.0:
 		return false
-	if cel_unit != null and is_instance_valid(cel_unit) and cel_unit.is_in_group("enemies") and not bool(cel_unit.get("_dead")) and float(u.call("_look", cel_unit)) > 0.0:
+	if cel_unit != null and is_instance_valid(cel_unit) and cel_unit.is_in_group("enemies") and not bool(cel_unit.get("_dead")) and not bool(cel_unit.get("_invis")) and not bool(cel_unit.get("ai_invisible")) and float(u.call("_look", cel_unit)) > 0.0:
 		set_cel(cel_unit)
 		return true
 	for un in Units.enemies():
-		if un == u or not un is Node2D or bool(un.get("_dead")) or bool(un.get("_friendly")):
+		if un == u or not un is Node2D or bool(un.get("_dead")) or bool(un.get("_friendly")) or bool(un.get("_invis")) or bool(un.get("ai_invisible")):
 			continue
 		if float(u.call("_look", un)) > 0.0:
 			set_cel(un)
@@ -215,7 +215,7 @@ func hack(sposob: int) -> void:
 		reprog = true
 		# sposob 1 (the security terminal) pays the unit's xp; it is spent either way.
 		if sposob == 1 and not bool(u.get("_friendly")) and int(u.get("points")) > 0 and Progression.has_method("add_kill_xp"):
-			Progression.add_kill_xp(int(u.get("points")))
+			Progression.add_kill_xp(int(u.get("points")), (u as Node2D).global_position)
 		u.set("points", 0)
 		u.set("_friendly", true)
 		ai_state = 1

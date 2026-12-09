@@ -212,7 +212,9 @@ func _cast(id: String, at: Vector2, param: Dictionary) -> void:
 
 
 func _drop(p: Dictionary) -> void:
-	if is_instance_valid(p.node):
+	if is_instance_valid(p.get("overlay")):
+		(p.overlay as Node).queue_free()
+	elif is_instance_valid(p.node):
 		(p.node as Node).queue_free()
 	var group := int(p.get("group", 0))
 	if group > 0:
@@ -248,7 +250,16 @@ func _make(def: Dictionary, frames: Array, at: Vector2, param: Dictionary) -> Di
 	if bool(def.get("prealph", false)):
 		spr.modulate.a = 0.0
 	spr.position = at
-	add_child(spr)
+	var overlay: Node2D = null
+	if str(param.get("world_overlay", "")) != "":
+		# Interact.sign is a world-space GUI cue: Location's fog must not hide it.
+		overlay = Node2D.new()
+		overlay.name = "SignOverlay"
+		overlay.z_index = int(param.get("world_overlay", 90))
+		get_tree().current_scene.add_child(overlay)
+		overlay.add_child(spr)
+	else:
+		add_child(spr)
 	var vel := Vector2.ZERO
 	var minv := float(def.get("minv", 0))
 	var rv := float(def.get("rv", 0))
@@ -264,7 +275,7 @@ func _make(def: Dictionary, frames: Array, at: Vector2, param: Dictionary) -> Di
 		otklad = int(Rng.randf(&"fx") * otklad + 1)
 		spr.visible = false
 	return {
-		"node": spr, "vel": vel, "liv": liv, "mliv": liv, "frames": frames, "fr": fr, "fp": float(fr), "anim": anim,
+		"node": spr, "overlay": overlay, "vel": vel, "liv": liv, "mliv": liv, "frames": frames, "fr": fr, "fp": float(fr), "anim": anim,
 		"loop": loop, "fstep": float(def.get("fstep", 1.0)), "otklad": otklad,
 		"grav": float(def.get("grav", 0)) + Rng.randf(&"fx") * float(def.get("rgrav", 0)), "brake": float(def.get("brake", 1)),
 		"alph": bool(def.get("alph", false)), "prealph": bool(def.get("prealph", false)), "alpha": alpha,

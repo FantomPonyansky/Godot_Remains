@@ -5,7 +5,8 @@ extends RefCounted
 
 const PERIOD := 30
 const _ImpMess := preload("res://scripts/imp_mess.gd")
-const _UnitFx := preload("res://scripts/units/unit_fx.gd")
+const _PS := preload("res://scripts/prop_state.gd")
+const OVERLAY_Z := 90
 
 var _nodes: Array = []
 var _acc := 0.0
@@ -14,15 +15,21 @@ var _acc := 0.0
 func set_sign(node: Node, sign: int) -> void:
 	if node == null:
 		return
+	_PS.put(node, "sign", sign)
 	node.set_meta("sign", sign)
-	if sign > 0 and not _nodes.has(node):
-		_nodes.append(node)
-		node.set_meta("t_sign", 0)
+	if sign > 0:
+		if not _nodes.has(node):
+			_nodes.append(node)
+			node.set_meta("t_sign", 0)
+	else:
+		_nodes.erase(node)
 
 
 func clear(node: Node) -> void:
-	if node != null and node.has_meta("sign"):
-		node.set_meta("sign", 0)
+	if node == null or not node.has_meta("sign"):
+		return
+	_PS.put(node, "sign", 0)
+	node.set_meta("sign", 0)
 
 
 ## point: Callable(node) -> Vector2, the object's centre.
@@ -43,5 +50,5 @@ func tick(tree: SceneTree, delta: float, point: Callable) -> void:
 			if t <= 0:
 				t = PERIOD
 				if help:
-					Fx.particles("sign%d" % int(node.get_meta("sign", 1)), point.call(node), {"source": node})
+					Fx.particles("sign%d" % int(node.get_meta("sign", 1)), point.call(node), {"source": node, "world_overlay": OVERLAY_Z})
 			node.set_meta("t_sign", t - 1)

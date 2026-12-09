@@ -16,6 +16,7 @@ const SCRIPTS := {
 	"emitter": "res://scripts/units/brain_emitter.gd",
 	"bloat": "res://scripts/units/brain_bloat.gd",
 	"destr": "res://scripts/units/brain_destr.gd",
+	"train": "res://scripts/units/brain_train.gd",
 	"transmitter": "res://scripts/units/brain_transmitter.gd",
 	"thunderhead": "res://scripts/units/brain_thunderhead.gd",
 	"thunder_turret": "res://scripts/units/brain_thunder_turret.gd",

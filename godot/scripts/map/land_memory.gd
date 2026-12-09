@@ -95,13 +95,16 @@ func after_doors() -> void:
 	var saved: Dictionary = _saved.get("doors", {})
 	if root and not saved.is_empty():
 		for body in root.get_children():
-			var rec: Variant = saved.get(str(body.name))
+			var door_key: String = str(body.get_meta("land_door_key")) if body.has_meta("land_door_key") else str(body.get("name"))
+			var rec: Variant = saved.get(door_key, saved.get(str(body.name)))
 			if rec is Dictionary:
 				_restore_door(body, rec)
 	_restore_broken()
 
 
 func _restore_door(body: Node, rec: Dictionary) -> void:
+	if rec.has("sign"):
+		props.get("_signs").set_sign(body, int(rec.sign))
 	if body.has_method("restore"):
 		body.restore(rec)
 		return
@@ -265,8 +268,12 @@ func _apply(node: Node, rec: Dictionary) -> void:
 		node.call("apply_land", rec)
 	else:
 		_PS.apply_fields(node, rec)
+		if node.has_method("restore"):
+			node.call("restore", rec)
 		if bool(rec.get("open", false)) and props.has_method("_show_opened"):
 			props.call("_show_opened", node)
+	if rec.has("sign"):
+		props.get("_signs").set_sign(node, int(rec.sign))
 	if rec.has("vis"):
 		_ObjArt.set_state(node.get_node_or_null("Visual") as Sprite2D, str(rec.vis))
 	if rec.has("state") and node.has_method("load_memory"):
@@ -531,7 +538,8 @@ func capture() -> Dictionary:
 	var root := land().get_node_or_null("Doors")
 	if root:
 		for body in root.get_children():
-			doors[str(body.name)] = body.snapshot() if body.has_method("snapshot") else _PS.door_record(body)
+			var key := str(body.get_meta("land_door_key", body.name))
+			doors[key] = body.snapshot() if body.has_method("snapshot") else _PS.door_record(body)
 	var drops: Array = []
 	for child in props.get_children():
 		if child is _Drop and not bool(child.get_meta("taken", false)) and not child.is_queued_for_deletion():

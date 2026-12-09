@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Guns for an enemy body: aim, burst, reload, arm, and launch.
+## Guns for an enemy body: aim, burst, arm, and launch.
 ## State lives here. The body forwards a name only when another script uses it.
 ## u is that body. The attack tick that orders gun, melee, and ram stays on the body.
 
@@ -13,6 +13,8 @@ func _init(body: _Body) -> void:
 	u = body
 
 var _thrown: bool = false
+
+var _throw_ammo: int = 0
 
 var _blast: float = 0.0
 
@@ -85,15 +87,8 @@ var _need_sight: bool = false
 
 var _sniper: bool = false
 
-var _mag_cap: int = 0
-
-var _mag: int = 0
-
+## Compatibility with the body's forwarded field; ordinary guns have no magazines.
 var _reload_left: int = 0
-
-var _reload_time: float = 0.0
-
-var _rashod: int = 1
 
 var _pellets: int = 1
 
@@ -151,19 +146,13 @@ func _aim_probes() -> void:
 	u.wall_check.target_position.x = absf(u.wall_check.target_position.x) * side
 	u.muzzle.position = Vector2(side * maxf(u.body_size.x * 0.5, 16.0), -u.body_size.y * 0.6)
 
-## Weapon holder reload: no shots for reload ticks, then a full magazine.
-func _tick_reload(delta: float) -> void:
-	if _reload_left <= 0.0:
-		return
-	_reload_left -= u._frame_ticks
-	if _reload_left <= 0.0:
-		_reload_left = 0
-		_mag = _mag_cap
+func _tick_reload(_delta: float) -> void:
+	pass
 
 
 
 func _gun_ready() -> bool:
-	if u.fight_style == "melee" or _reload_left > 0.0:
+	if u.fight_style == "melee":
 		return false
 	if _burst_len <= 0:
 		return u._attack_cd <= 0.0
@@ -185,7 +174,7 @@ func _tick_side(delta: float) -> void:
 	_side_wait -= u._frame_ticks
 	if _side_wait > 0.0:
 		return
-	_side_wait = u._ticks(float(Rng.randi_range(&"ai", 50, 200)) / u.TPS)
+	_side_wait = u._ticks(float(Rng.randi_range(&"ai", 50, 140 if _ranger_side else 200)) / u.TPS)
 	var seen := u._track_player and u._senses._player_valid()
 	if grenades:
 		if seen and Rng.randf(&"ai") < _side_chance:
@@ -230,7 +219,7 @@ func _role_grenade(row: Dictionary) -> void:
 		_side_chance = 0.5
 		_side_wait = u._ticks(Rng.randf_range(&"ai", 50.0, 200.0) / u.TPS)
 	elif _ranger_side:
-		_side_wait = u._ticks(Rng.randf_range(&"ai", 50.0, 200.0) / u.TPS)
+		_side_wait = u._ticks(float(Rng.randi_range(&"ai", 50, 170)) / u.TPS)
 
 func _role_arm(id: String, row: Dictionary) -> void:
 	var rolled := ""
@@ -323,6 +312,7 @@ func _arm(wid: String) -> void:
 	w["damage_expl"] = expl
 	_weapon = w
 	_thrown = thrown
+	_throw_ammo = 4 if thrown else 0
 	u.fight_style = "gunner"
 	u._melee._strike_cd = rapid / u.TPS
 	var blast := float(w.get("radius", 0.0))
@@ -336,12 +326,6 @@ func _arm(wid: String) -> void:
 	_bullet_damage = maxi(1, int(round(dam)))
 	_bullet_type = str(w.get("damage_type", _bullet_type))
 	_bullet_speed = maxf(float(w.get("speed", 12.0)) * u.TPS, 40.0)
-	# Weapon holder: a magazine of mag rounds, rashod per shot, reload ticks to refill.
-	_mag_cap = 0 if thrown else int(w.get("mag", 0))
-	_mag = _mag_cap
-	_rashod = maxi(1, int(w.get("ammo_per_shot", 1)))
-	_reload_time = float(w.get("reload", 0.0)) / u.TPS
-	_reload_left = 0
 	_pellets = maxi(1, int(w.get("pellets", 1)))
 	_deviation = float(w.get("spread", 0.0))
 	_dop_effect = str(w.get("dop_effect", ""))
@@ -376,13 +360,13 @@ func _launch(target: Vector2, w: Dictionary, friendly: bool, use_main_cd: bool, 
 	if u.bullet_scene == null or (u._cannot_fight() and not u._last_rites):
 		return
 	var main := use_main_cd
-	if main and _mag_cap > 0:
-		if _reload_left > 0.0:
+	if main and u._zebra != null:
+		u._zebra.on_shot(w)
+	if main and _thrown:
+		if _throw_ammo <= 0:
+			_become_unarmed()
 			return
-		if _mag < _rashod:
-			_reload_left = u._ticks(_reload_time)
-			return
-		_mag -= _rashod
+		_throw_ammo -= 1
 	if use_main_cd:
 		u._attack_cd = u._ticks(u._melee._strike_cd)
 	var start := _muzzle_clear()
@@ -391,7 +375,26 @@ func _launch(target: Vector2, w: Dictionary, friendly: bool, use_main_cd: bool, 
 	var mazil := _mazil if main else 0.0
 	for _p in shots:
 		_launch_one(start, target, w, friendly, aim_down, dev, mazil)
+	if main and _thrown and _throw_ammo <= 0:
+		_become_unarmed()
 
+func _become_unarmed() -> void:
+	# UnitRaider attackerType 3: only the main throw weapon exhausts into a rammer.
+	_thrown = false
+	_throw_ammo = 0
+	_weapon.clear()
+	_burst_len = 0
+	_chase_shot = false
+	u.fight_style = "melee"
+	u.melee_damage = u._comb
+	u._move._backpedal = false
+	u._move._chase_mul = u.CHARGE_SPEED
+	u._move._runs_seen = true
+	u._melee._melee_while_chase = false
+	u._melee._ram_while_chase = true
+	u._melee._ram_x = 0.0
+	u._melee._ram_y = 0.0
+	u._close_chance = 0.0
 
 
 ## Weapon.shoot from the barrel. A barrel inside a wall fires from the wall face instead.

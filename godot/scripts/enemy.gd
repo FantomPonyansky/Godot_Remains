@@ -13,6 +13,7 @@ extends CharacterBody2D
 
 const _Resistances := preload("res://scripts/resistances.gd")
 const _Block := preload("res://scripts/block_destroy.gd")
+const _HpBar := preload("res://scripts/units/unit_hp_bar.gd")
 const _UnitWater := preload("res://scripts/map/unit_water.gd")
 const _UnitMassa := preload("res://scripts/unit_massa.gd")
 const _HeldWeapon := preload("res://scripts/units/held_weapon.gd")
@@ -27,6 +28,12 @@ const _Weapons := preload("res://scripts/enemy_weapons.gd")
 var _weapons: _Weapons
 const _Melee := preload("res://scripts/enemy_melee.gd")
 var _melee: _Melee
+const _Speech := preload("res://scripts/enemy_speech.gd")
+var _speech: _Speech
+const _Zebra := preload("res://scripts/enemy_zebra.gd")
+var _zebra: _Zebra
+## UnitZebra.invis is separate from the ally invisibility spell in _invis.
+var ai_invisible := false
 ## The decisions of a unit without a UnitBrain (units/brain_generic.gd).
 const _Generic := preload("res://scripts/units/brain_generic.gd")
 var _generic: _Generic
@@ -106,6 +113,8 @@ static var V_ANGLE: float = 0.0
 static var DETECTING: float = 0.0
 static var EAR: float = 0.0
 static var MAX_SPOK: int = 0
+## Unit.maxSpok: mercs and Enclave stay alert for 50 ticks, other units 30.
+var max_spok: int = 30
 static var SIGHT_BONUS: int = 0
 static var TARGET_MEMORY: int = 0
 static var DRIFT_INTERVAL: int = 0
@@ -361,6 +370,8 @@ static var _keep_plans: int = 1
 static var _sheet_lock := Mutex.new()
 static var _data_lock := Mutex.new()
 static var _prefetch_busy: int = 0
+## Sheet paths with a ResourceLoader threaded request not yet collected.
+static var _inflight: Dictionary = {}
 
 @export var max_hp: int = 60
 @export var bullet_scene: PackedScene
@@ -678,6 +689,7 @@ func _init() -> void:
 	_senses = _Senses.new(self)
 	_weapons = _Weapons.new(self)
 	_melee = _Melee.new(self)
+	_speech = _Speech.new(self)
 	_generic = _Generic.new(self)
 	move_speed = SPEED
 	_v_konus = V_KONUS
@@ -718,6 +730,8 @@ func _init() -> void:
 	_move._porog = STEP_UP
 	_move._unit_porog = STEP_UP
 	_vision = CALM_VISION
+	max_spok = MAX_SPOK
+	_senses._detect_delay = _ticks(DETECT_DELAY / TPS * Rng.randf_range(&"ai", 0.9, 1.1))
 
 
 func _notification(what: int) -> void:
@@ -764,11 +778,18 @@ func _ready() -> void:
 	_hp_mult = _Difficulty.value("enemy_hp")
 	_senses._ear_mult = _Difficulty.value("enemy_ear")
 	_apply_species()
-	if not _friendly and _hp_mult < 1.0:
+	if _species_id.begins_with("zebra"):
+		_zebra = _Zebra.new(self)
+	if not _friendly and _species_id != "training" and _hp_mult < 1.0:
 		max_hp = maxi(1, int(round(float(max_hp) * _hp_mult)))
 	hp = max_hp
 	if _armor_hp <= 0.0:
 		_armor_hp = float(max_hp)
+	var hp_bar := _HpBar.new(self)
+	# UnitTrain.visDetails keeps the target's bar hidden even while it is hit.
+	hp_bar.visible = false
+	add_child(hp_bar)
+	hp_bar.set_process(_species_id != "training")
 	Units.touch()
 	if _friendly:
 		remove_from_group("enemies")
@@ -1035,6 +1056,8 @@ func set_levitated(active: bool, target: Vector2 = Vector2.ZERO, speed: float = 
 	elif active:
 		_wake_up()
 	var was := levitated
+	if active and not was:
+		_replic("levit")
 	levitated = active
 	_lev_point = target
 	_lev_speed = speed
@@ -1077,6 +1100,15 @@ func _physics_process(delta: float) -> void:
 	_advance_ticks(delta)
 	if not _room_still_active():
 		return
+	_speech.tick()
+	if _zebra != null:
+		var zebra_alpha := _zebra.tick()
+		ai_invisible = _zebra.invis()
+		_speech.alpha = zebra_alpha
+		if is_instance_valid(anim) and _attack_left <= 0.0 and not levitated and _slow_t <= 0.0:
+			anim.modulate.a = zebra_alpha
+		if _held_weapon != null:
+			_held_weapon.modulate.a = zebra_alpha
 	_tick_ailments(delta)
 	_tick_tele()
 	if levitated:
@@ -1155,8 +1187,16 @@ func _call_is_held() -> bool:
 	return bool(call("is_held"))
 
 
+func _replic(act: String) -> void:
+	_speech.replic(act)
+
+
+func _ai_invisible() -> bool:
+	return _invis or ai_invisible
+
+
 func _cannot_fight() -> bool:
-	return _dead or levitated or _dropping or _stun_t > 0.0 or _call_is_held()
+	return GameState.enemy_act < 3 or _dead or levitated or _dropping or _stun_t > 0.0 or _call_is_held()
 
 
 func _is_calm() -> bool:
@@ -1304,6 +1344,7 @@ func _receive(hit: HitInfo) -> void:
 	var dealt := int(round(dam))
 	if dealt <= 0:
 		return
+	_replic("dam")
 	var nshok := int(round((Rng.randf(&"combat") * 0.8 + 0.2) * float(MAX_SHOK) * 4.0 * float(dealt) / maxf(1.0, float(max_hp))))
 	nshok = mini(nshok, MAX_SHOK)
 	if tt or nshok < 5:
@@ -1349,7 +1390,6 @@ func _blood_fx(dam: float, type: String, bullet: Node) -> void:
 	var at := _feet(self) + Vector2(80.0 * side + (Rng.randf(&"fx") - 0.5) * size.x * 0.5, -Rng.randf(&"fx") * size.y * 0.5 - 40.0)
 	Fx.blood(at, {"kind": "bloodexpl%d" % Rng.randi_range(&"fx", 1, 3), "mirr": 1 if side < 0.0 else 0, "source": self})
 
-
 func _apply_damage(amount: int, separate: bool = false) -> void:
 	var calm := _is_calm()
 	hp -= amount
@@ -1359,6 +1399,8 @@ func _apply_damage(amount: int, separate: bool = false) -> void:
 	get_tree().create_timer(0.08).timeout.connect(func() -> void:
 		if is_instance_valid(anim):
 			anim.modulate = _tint
+			if _zebra != null:
+				anim.modulate.a = _zebra.alpha
 	)
 	_ai().hit_anim()
 	if calm:
@@ -1496,12 +1538,16 @@ func _apply_species() -> void:
 	_apply_combat(_species_id)
 	var row := _catalog_unit(_species_id)
 	var brain_id := str(get_meta("brain", row.get("brain", "")))
+	# UnitTrain has no enemies.json art row of its own; its brain supplies the rig.
+	if brain_id == "" and _species_id == "training":
+		brain_id = "train"
 	# A phoenix placed in a land is the wild UnitPhoenix; Pets spawns the companion with meta brain.
 	if brain_id == "" and _species_id == "phoenix":
 		brain_id = "wild_phoenix"
 	_brain = UnitBrains.make(brain_id)
 	if _brain != null:
 		_unit_vis = UnitBrain.vis_of(str(row.get("vis", "")))
+		_brain.max_spok = max_spok
 		_brain.setup(self, row)
 		_brain.configure()
 
@@ -1587,6 +1633,10 @@ func _apply_combat(id: String) -> void:
 		_move._opens_doors = true
 		_move._climbs_ladders = not _flying
 		_senses._wake_radius = WAKE_RADIUS
+		if id.begins_with("encl") or id.begins_with("merc"):
+			max_spok = 50
+		if id.begins_with("encl") or id.begins_with("ranger"):
+			_senses._wake_radius = 2000.0
 	elif id.begins_with("scorp") or id.begins_with("ant"):
 		# UnitMonstrik / UnitAnt brains: default surprise, short alarm shock, alarm wakes 250 around.
 		_surprise_min = BRAIN_SURPRISE_MIN
@@ -1658,6 +1708,9 @@ static func drop_cache() -> void:
 
 ## Starts decoding the sheets of these unit ids (and the enemy data) off the main thread.
 static func prefetch(ids: Array) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not tree.root.tree_exiting.is_connected(_drop_on_quit):
+		tree.root.tree_exiting.connect(_drop_on_quit)
 	var paths: Array = []
 	var need_data := not (_catalog_loaded and _combat_loaded and _weapons_loaded)
 	var want: Array = []
@@ -1668,6 +1721,7 @@ static func prefetch(ids: Array) -> void:
 				want.append("bloat%d" % i)
 		elif id != "" and not want.has(id):
 			want.append(id)
+	_drain_orphans()
 	_sheet_epoch += 1
 	if need_data:
 		_sheet_lock.lock()
@@ -1708,29 +1762,55 @@ static func _queue_sheets(paths: Array, epoch: int) -> void:
 	for path in paths:
 		if not _sheets.has(path):
 			_sheets[path] = {"tex": null, "epoch": epoch, "frames": {}}
-			todo.append(path)
-	_prefetch_busy += todo.size()
+			if not _inflight.has(path):
+				_inflight[path] = true
+				todo.append(path)
 	_sheet_lock.unlock()
-	# ArtCache on: load during the land build; worker-thread loads stay cached.
+	# One threaded request per path; only the main thread collects it (_take_sheet).
+	# Two plain loads of one texture on different threads hit "already initialized RID".
 	for path in todo:
-		if _keep_plans == 0:
-			_prefetch_sheet(path)
-		else:
-			WorkerThreadPool.add_task(_prefetch_sheet.bind(path))
+		ResourceLoader.load_threaded_request(path, "Texture2D")
 
 
-static func _prefetch_sheet(path: String) -> void:
-	var tex := ResourceLoader.load(path) as Texture2D
+## Main thread only. Blocks until the threaded request for `path` is done.
+static func _take_sheet(path: String) -> Texture2D:
+	var tex := ResourceLoader.load_threaded_get(path) as Texture2D
 	_sheet_lock.lock()
-	if _sheets.has(path):
+	_inflight.erase(path)
+	if tex != null and _sheets.has(path):
 		_sheets[path]["tex"] = tex
-	_prefetch_busy -= 1
+	_sheet_lock.unlock()
+	return tex
+
+
+## Main thread: collect finished requests whose plan was dropped, so the loader lets them go.
+static func _drain_orphans() -> void:
+	_sheet_lock.lock()
+	var done: Array = []
+	for path in _inflight.keys():
+		if not _sheets.has(path) and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			done.append(path)
+	_sheet_lock.unlock()
+	for path in done:
+		_take_sheet(path)
+
+
+## Collect threaded loads before letting static textures go while the renderer is up.
+static func _drop_on_quit() -> void:
+	_sheet_lock.lock()
+	var paths := _inflight.keys()
+	_sheet_lock.unlock()
+	for path in paths:
+		_take_sheet(path)
+	_sheet_lock.lock()
+	_inflight.clear()
+	_sheets.clear()
 	_sheet_lock.unlock()
 
 
 ## Families drawn by OTHER rigs (`assets/rigs/scenes/<id>.tscn`, tools/import_rig.py).
 ## Their old sheets are in `_trash/rig_sheets`.
-const RIG_FAMILIES := ["bloat", "bat", "slime", "fish", "dron", "vortex", "spritebot", "transmitter", "msp", "scythe", "roller", "robot", "turret"]
+const RIG_FAMILIES := ["bloat", "bat", "slime", "fish", "dron", "vortex", "spritebot", "transmitter", "msp", "scythe", "roller", "robot", "turret", "training"]
 ## Units whose OTHER rig has another name.
 const RIG_IDS := {"ttur": "tturret", "eant": "antemitter", "ebloat": "bloatemitter", "destr1": "stolp",
 		"bossdron": "megadron", "bossultra": "ultrasentinel", "bossnecr": "necrboss", "bossraider": "raiderboss"}
@@ -1769,6 +1849,9 @@ static func _ghost_frames(key: String, clips: Dictionary) -> SpriteFrames:
 
 func _setup_rig() -> bool:
 	var path := rig_path(_species_id)
+	if path == "" and has_meta("rig_name"):
+		# UnitTrain's rig lives with the NPC exports, not the enemy id table.
+		path = "res://assets/rigs/scenes/%s.tscn" % str(get_meta("rig_name"))
 	# A brain can pick another rig of the same unit (bossraider tr 2: raiderboss2).
 	if path != "" and has_meta("rig_name"):
 		path = "res://assets/rigs/scenes/%s.tscn" % str(get_meta("rig_name"))
@@ -1816,7 +1899,10 @@ static func _sheet_path(id: String) -> String:
 
 ## False while this unit's sheet is still decoding on a worker.
 static func species_ready(id: String) -> bool:
-	if _prefetch_busy <= 0:
+	_sheet_lock.lock()
+	var idle := _prefetch_busy <= 0 and _inflight.is_empty()
+	_sheet_lock.unlock()
+	if idle:
 		return true
 	if not (_catalog_loaded and _combat_loaded and _weapons_loaded):
 		return false
@@ -1824,9 +1910,9 @@ static func species_ready(id: String) -> bool:
 	if path == "":
 		return true
 	_sheet_lock.lock()
-	var ok := not _sheets.has(path) or _sheets[path]["tex"] != null
+	var waiting := _inflight.has(path)
 	_sheet_lock.unlock()
-	return ok
+	return not waiting or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
 static func _sheet_tex(tex_name: String) -> Texture2D:
@@ -1834,11 +1920,14 @@ static func _sheet_tex(tex_name: String) -> Texture2D:
 	_sheet_lock.lock()
 	var entry: Variant = _sheets.get(path)
 	var tex: Texture2D = entry["tex"] if entry is Dictionary else null
+	var waiting := _inflight.has(path)
 	_sheet_lock.unlock()
 	if tex != null:
 		return tex
-	# ResourceLoader waits on a worker that is already decoding this path.
-	tex = load(path) as Texture2D
+	if waiting:
+		tex = _take_sheet(path)
+	else:
+		tex = load(path) as Texture2D
 	if tex == null:
 		return null
 	_sheet_lock.lock()
@@ -2123,6 +2212,8 @@ func _present(moving: bool) -> void:
 		anim.modulate = faded
 	elif _attack_left <= 0.0 and not levitated and _slow_t <= 0.0:
 		anim.modulate = _tint
+	if _zebra != null:
+		anim.modulate.a = _zebra.alpha
 	if _class_anim:
 		_present_class()
 		return
@@ -2341,7 +2432,18 @@ static func _room_of(at: Vector2) -> Vector2i:
 
 
 static func _room_near(room: Vector2i) -> bool:
+	var actors := _actors()
+	if actors != null:
+		var bounds := actors.get_node_or_null("RoomBounds")
+		if bounds != null and bounds.has_method("is_active"):
+			return bool(bounds.is_active(room))
 	return absi(room.x - AiWorld.room.x) <= ACTIVE_REACH and absi(room.y - AiWorld.room.y) <= ACTIVE_REACH
+
+
+static func _actors() -> Node:
+	var p := Run.local_player()
+	var tree := p.get_tree() if p != null else null
+	return tree.get_first_node_in_group("land_props") if tree != null else null
 
 
 ## Only the player's Location runs in the original. Here the player's room and its
@@ -2449,7 +2551,7 @@ func _watch_levitation() -> void:
 		else:
 			if fight_style == "gunner" and not _thrown:
 				ai_state = ST_HOLD
-			ai_spok = MAX_SPOK + SIGHT_BONUS
+			ai_spok = max_spok + SIGHT_BONUS
 			_state_left = _ticks(float(Rng.randi_range(&"ai", FLEE_TIME_MIN, FLEE_TIME_MAX)) / TPS)
 	else:
 		ai_spok = MINE_SUSPICION
@@ -2583,7 +2685,8 @@ func _tick_vortex(delta: float) -> void:
 		return
 	_spawn_vortex()
 	_vortex_left -= 1
-	_vortex_wait = _ticks(500.0 / TPS)
+	# UnitBossEncl.emit 500 ticks; UnitRaider.emit (room `emit`) 300.
+	_vortex_wait = _ticks((500.0 if _fire_down else 300.0) / TPS)
 
 
 func _spawn_vortex() -> void:
@@ -2771,6 +2874,9 @@ func _pole_release() -> void:
 func _begin_death() -> void:
 	if _dead:
 		return
+	_replic("die")
+	if _zebra != null:
+		_zebra.on_down_or_die()
 	Fx.ai(&"died", self)
 	_pole_release()
 	if _tele != null:
@@ -2800,6 +2906,8 @@ func _begin_death() -> void:
 		WorldOps.run_actions(host, die_actions)
 	if _friendly and _pet_revive:
 		_downed = true
+		if _zebra != null:
+			_zebra.on_down_or_die()
 		hp = 0
 		_revive_left = _ticks(30.0)
 		visible = false
@@ -2810,12 +2918,14 @@ func _begin_death() -> void:
 		queue_free()
 		return
 	if _revives:
+		if _zebra != null:
+			_zebra.on_down_or_die()
 		_downed = true
 		hp = 0
 		_revive_left = _ticks(300.0 / TPS)
 		velocity = Vector2.ZERO
 		return
-	GameState.enemy_defeated(points)
+	GameState.enemy_defeated(points, global_position)
 	# Unit.die: an exotic death disintegrates; trup leaves a body unless the hit
 	# overkilled it past -2 * maxhp; an overkilled bloody body dissolves in blood.
 	var burn := _Desintegr.sposob(_die_tip, hp, max_hp, _trup)
@@ -2830,7 +2940,19 @@ func _begin_death() -> void:
 	elif _trup and hp > -2 * max_hp:
 		_become_corpse()
 	else:
+		_expl(blood)
 		queue_free()
+
+
+## Unit.expl on a unit that leaves no body: a blood burst over the body; UnitMonstrik adds tarakan shell.
+func _expl(blood: int) -> void:
+	var size := _body_size(self)
+	var mid := _feet(self) - Vector2(0.0, size.y * 0.5)
+	if blood >= 1 and blood <= 3:
+		Fx.blood(_feet(self), {"kind": ["blood", "gblood", "pblood"][blood - 1], "kol": int(_UnitMassa.massa(self) * 50.0),
+			"rx": size.x * 0.5, "ry": size.y * 0.5, "source": self})
+	if _species_id == "tarakan":
+		Fx.particles("shmatok", mid, {"kol": 2, "frame": 1, "source": self})
 
 
 ## sost 3: a body with fraction 0. It falls, lies in the crouching box, and can be lifted.
@@ -3222,7 +3344,7 @@ func _tick_tele() -> void:
 
 
 func _alicorn_tele() -> void:
-	if not GameState.enemies_think:
+	if GameState.enemy_act < 3:
 		return
 	_t_tele += 1
 	# The || short-circuits: a calm alicorn does not search.

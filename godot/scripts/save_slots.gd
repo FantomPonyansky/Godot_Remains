@@ -165,7 +165,7 @@ static func pending_land() -> String:
 	if int(row.get("format", 1)) < 2:
 		return "begin"
 	var id := str(row.get("land", ""))
-	return id if id != "" else "begin"
+	return "begin" if id == "surf" or id == "" else id
 
 
 static func apply_pending() -> void:

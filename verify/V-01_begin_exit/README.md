@@ -1,23 +1,19 @@
-# V-01 — The tunnel exit to the Surface
+# V-01 — Stable 24 and Surface are one map
 
-**What is judged:** leaving the starting tunnels (`begin`) through the exit in room 3,2, healthy and with a critical organ.
-
-## What the original does
-- The exit is an area at the right end of room 3,2 (cell 46,19, 7 cells tall). Its script runs `gotoland surf`, then `passed`.
-- `Game.gotoLand` refuses every land except the base camp when the head, torso, legs or blood is at 1 or below. It shows `nocont`: "Your health condition is critical, continuing mission is impossible. Seek medical attention." Damage above 1 does not block.
-- There is no doctor in the tunnels, so the critical case cannot be healed there. That is original behaviour and is kept (`docs/PLAYER_FEEDBACK.md`, 2026-10-24 row 1).
+**What is judged:** the shared Begin/Surface land, walking both ways through the old exit, the level connector, pre-first-camp organ protection, and save/load across the seam. No travel occurs at the old exit.
 
 ## Steps
-1. `run.cmd`. You start healthy a few cells left of the exit. Walk right into it.
-2. `run_critical.cmd`. Same place, head at 1 hit point. Walk right into the exit.
-3. In the critical run, open the console (`~`), type `heal`, close it, and walk into the exit again.
+1. `run.cmd`. You start healthy a few cells left of the exit in room 3,2. Walk right into the new arrival tunnel without teleporting. There must be no loading screen, scene rebuild, ladder or height change.
+2. Continue to the right end of the connector and walk back left into the Stable. Both directions are on the same floor.
+3. Walk right to the connector's far end and fall through the ceiling opening into the original Surface arrival tunnel below (400 px). No fall damage should occur. Walk right through the tunnel into the original Surface route.
+4. Cross the seam again. The stable's indoor backdrop must change to the outdoor sky and dark clouds; room lighting and music should follow the room options.
+5. Save on the Surface side, quit, and load. You must resume in the shared Begin land at the saved position. Repeat on the stable side. If you have an older save made in `surf`, load it too: opened/broken doors, drops and explored map should survive.
+6. `run_critical.cmd`. Same exit, head at 1 hit point before the first camp visit. Walk right through the connector. The critical organ must not produce `nocont`, organ death or a camp return. `heal` is optional if you want to repeat the walk healthy.
+7. `run_overload.cmd`. Same exit with hard-inventory overload. Walk right. Overload must not produce `nocont2` or restrict walking within the map.
 
 ## Pass criteria
-- **PASS:** step 1 fades out and loads the Surface. Step 2 shows the `nocont` line and stays in the tunnels. Step 3 then travels.
-- **FAIL:** step 1 does nothing, or loads anything but the Surface. Step 2 travels anyway, or shows nothing. Step 3 still refuses.
+- **PASS:** walking is continuous and level in both directions; the 400 px drop into the original upper tunnel is safe and traversable; no loading screen or teleport occurs. The outdoor backdrop and room options apply. Saves resume at the right place and old Surf memory survives. Critical organs and overload do not block the walk. Organ damage before the first camp visit cannot cause organ failure or teleport the player to camp.
+- **FAIL:** a wall, physics trap or invisible boundary blocks either direction; the game rebuilds the land; backdrop/music stay wrong; migration loses world state; the former exit shows `nocont`/`nocont2`; or organ damage before the first camp visit causes a camp return.
 
 ## What to record
-`VERDICT.md`, plus `evidence\V-01_nocont.png` (the message on screen).
-
-## On a FAIL
-`godot/scripts/autoload/travel.gd` `goto_land` (the organ check, `_loading`), `godot/scripts/autoload/scripts_engine.gd` (`gotoland`). If nothing happens and no message shows, the cause is not the organ check. Look for a stuck `Travel._loading` (`docs/PLAYER_FEEDBACK.md`, "Second new game: begin exit did nothing").
+`VERDICT.md`, plus screenshots of the seam from both sides and any failure. Do not record a verdict based only on a debug `tp`: that bypasses the walkability check.

@@ -14,6 +14,9 @@ var _mat: ShaderMaterial
 var _tex: Texture2D
 var _view := Rect2()
 var _screen := Vector2.ZERO
+var _rooms: Array = []
+var _default_fon := ""
+var _current_fon := ""
 
 
 static func attach(land: Node2D, fon_name: String) -> Node2D:
@@ -30,6 +33,8 @@ func _setup(fon_name: String) -> void:
 	if not ResourceLoader.exists(path):
 		path = DIR + "fonDefault.png"
 	_tex = load(path)
+	_default_fon = path
+	_current_fon = path
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("fon", _tex)
@@ -42,6 +47,7 @@ func _setup(fon_name: String) -> void:
 ## rooms: land room dicts; envs: RoomFlags rows by cell; mults: room colour by cell;
 ## land_back: the land's backwall option.
 func set_cells(rooms: Array, envs: Dictionary, mults: Dictionary, land_back: String) -> void:
+	_rooms = rooms
 	var size := Vector2i(1, 1)
 	for room_v in rooms:
 		var r: Dictionary = room_v
@@ -76,6 +82,26 @@ static func _undo(want: float, mult: float) -> float:
 func _process(_delta: float) -> void:
 	var vp := get_viewport()
 	var screen := vp.get_visible_rect().size
+	# A land-wide fon is the usual case. A room may replace it (the merged
+	# stable's outdoor half), without moving the screen-fixed backdrop.
+	if not _rooms.is_empty():
+		var inv := vp.get_canvas_transform().affine_inverse()
+		var at := inv.origin + inv.basis_xform(screen * 0.5)
+		var room := Vector2i(floori(at.x / ROOM_PX.x), floori(at.y / ROOM_PX.y))
+		for row_v in _rooms:
+			var r: Dictionary = row_v
+			if Vector2i(int(r.x), int(r.y)) != room:
+				continue
+			var options: Dictionary = r.get("options", {})
+			var wanted := str(options.get("fon", ""))
+			var path := DIR + wanted + ".png" if wanted != "" else _default_fon
+			if path != _current_fon and ResourceLoader.exists(path):
+				_tex = load(path)
+				_current_fon = path
+				for m in [_mat, hole_mat]:
+					m.set_shader_parameter("fon", _tex)
+				_screen = Vector2.ZERO
+			break
 	if screen != _screen and _tex != null:
 		_screen = screen
 		var t := Vector2(_tex.get_size())

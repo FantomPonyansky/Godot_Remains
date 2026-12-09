@@ -431,7 +431,7 @@ func _free() -> void:
 	status_capt = 1
 	_set_flag("captive", 1)
 	set_meta("usable", false)
-	Progression.add_xp(500)
+	Progression.add_xp(500, global_position)
 	_play("open")
 	if _body != null:
 		_body.color = Color(0.45, 0.45, 0.5, 0.5)
@@ -506,7 +506,7 @@ func _agro_tick() -> void:
 func _alive_foe(node: Variant) -> bool:
 	if not (node is Node2D) or not is_instance_valid(node):
 		return false
-	return not (node as Node).get("_dead") == true and not (node as Node).get("_friendly") == true and (node as Node2D).visible
+	return not (node as Node).get("_dead") == true and not (node as Node).get("_friendly") == true and not bool((node as Node).get("_invis")) and not bool((node as Node).get("ai_invisible")) and (node as Node2D).visible
 
 
 func _find_cel() -> Node2D:

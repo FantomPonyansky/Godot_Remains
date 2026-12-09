@@ -6,7 +6,7 @@ extends Node
 ## torso_hp_mult, player_dead and alicorn are written by the autoload that
 ## owns them (GameState, GameState, ScriptsEngine) and read by the character
 ## autoloads, which do not call back into those owners.
-## sost, cur_land_id and exit_state are written by Travel. exit_state 0 is
+## sost, cur_land_id, exit_state and no_med are written by Travel. exit_state 0 is
 ## Exit.NONE. travel_on stays false until Travel is ready, so a boot without
 ## that autoload keeps WorldState's scene fallback.
 
@@ -26,6 +26,7 @@ var sost := 1
 var cur_land_id := ""
 var exit_state := 0
 var travel_on := false
+var no_med := false
 
 
 func _ready() -> void:

@@ -83,6 +83,8 @@ const NAMES := {
 }
 
 var _by_uid: Dictionary = {}
+var _uid_keys: Dictionary = {}
+var _allid_keys: Dictionary = {}
 var _doors: Array = []
 var _buttons: Array = []
 var _button_anchors: Dictionary = {}
@@ -152,6 +154,7 @@ func _ready() -> void:
 		_shut_wooden_walls()
 		_memory.after_doors()
 		_queue_plan()
+		_index_script_targets()
 		_memory.after_plan()
 		_spawn_near(_room_key_of(_plan_from))
 		call_deferred("_wake_areas")
@@ -359,10 +362,53 @@ func _area_dam(area: Area2D, destroy: int) -> void:
 					break
 
 
-## land.uidObjs[uid] for script steps.
+## land.uidObjs[uid] for script steps. The uid index covers every room,
+## including a generated room whose actors have not streamed in yet.
 func script_target(uid: String) -> Node:
+	if uid == "":
+		return null
+	_load_uid(uid)
 	var node: Variant = _by_uid.get(uid)
-	return node if node is Node and is_instance_valid(node) else null
+	if not is_instance_valid(node) or not node is Node:
+		_by_uid.erase(uid)
+		return null
+	return node as Node
+
+
+func _index_script_targets() -> void:
+	_uid_keys.clear()
+	_allid_keys.clear()
+	for row_v in _plan_rows:
+		if typeof(row_v) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = row_v
+		var key := "%d,%d" % [int((row.room as Array)[0]), int((row.room as Array)[1])]
+		var uid := str(row.get("uid", ""))
+		if uid != "":
+			_uid_keys[uid] = key
+		var allid := str((row.get("attrs", {}) as Dictionary).get("allid", ""))
+		if allid != "":
+			if not _allid_keys.has(allid):
+				_allid_keys[allid] = {}
+			_allid_keys[allid][key] = true
+
+
+func _load_uid(uid: String) -> void:
+	var node: Variant = _by_uid.get(uid)
+	if is_instance_valid(node) and node is Node:
+		return
+	_by_uid.erase(uid)
+	if _uid_keys.has(uid):
+		_load_script_room(str(_uid_keys[uid]))
+
+
+func _load_script_room(key: String) -> void:
+	_spawn_room(key)
+	var stream := get_parent().get_node_or_null("RoomStream")
+	if stream != null and stream.is_out(_key_room(key)):
+		# Use the same snapshot path as walking back into a streamed-out room.
+		reload_room(_key_room(key))
+		_spawn_room(key)
 
 
 ## Obj / Area / Interact / Unit command from a script step aimed at node.
@@ -420,12 +466,15 @@ func script_command(node: Node, act: String, val: String) -> void:
 		"off":
 			_PS.put(node, "usable", false)
 		"sign":
+			# ScriptsEngine normalizes a val-less sign step's n to this value.
 			_signs.set_sign(node, int(val))
 
 
 ## Location.allAct(null, act, allid) for a script: objects and areas whose
-## allid matches get the command (objects with val "13").
+## allid matches get the command (objects with val "13"), anywhere in the land.
 func all_act(act: String, allid: String) -> void:
+	for key_v in _allid_keys.get(allid, {}).keys():
+		_load_script_room(str(key_v))
 	for node_v in _by_uid.values():
 		var node: Node = node_v
 		if not is_instance_valid(node) or str(_PS.getv(node, "allid", "")) != allid:
@@ -638,9 +687,15 @@ func _trap_touch(area: Area2D, body: Node) -> void:
 		return
 	if bool(body.get("_is_fly")):
 		return
-	var dy := (body as CharacterBody2D).velocity.y / 30.0
+	var vy := (body as CharacterBody2D).velocity.y
+	var mv: Variant = body.get("_move")
+	var ceiling := bool(_PS.getv(area, "ceiling", false))
+	if mv != null and mv.get("pre_slide_vy") != null:
+		var pre := float(mv.pre_slide_vy)
+		vy = minf(vy, pre) if ceiling else maxf(vy, pre)
+	var dy := vy / 30.0
 	var amount := 0.0
-	if bool(_PS.getv(area, "ceiling", false)):
+	if ceiling:
 		if dy < 0.0:
 			amount = float(_PS.getv(area, "damage", 15))
 	elif dy > 8.0:
@@ -719,12 +774,17 @@ func _spawn_loot(rows: Array) -> void:
 				body.add_child(_quad(size, color, Vector2.ZERO))
 			node = body
 		node.set_meta("id", id)
+		var uid := str(row.get("uid", ""))
+		node.set_meta("uid", uid)
+		if uid != "":
+			_by_uid[uid] = node
 		if node.z_index == 0:
 			node.z_index = -2
 		node.set_meta("size", size)
 		_PS.put(node, "lock", lock)
 		_PS.put(node, "locktip", int(info.get("locktip", 1)))
 		node.set_meta("cont", cont)
+		node.set_meta("container_xp", int(str(_Registry.obj(id).get("xp", "0"))))
 		node.set_meta("items", items)
 		node.set_meta("actions", row.get("actions", []))
 		node.set_meta("eves", row.get("eves", {}))
@@ -812,6 +872,9 @@ func _spawn_buttons(rows: Array) -> void:
 		else:
 			node.add_child(_quad(Vector2(18, 18), Color(0.75, 0.25, 0.2), Vector2(-9, -18)))
 		node.set_meta("feet", at)
+		node.set_meta("uid", str(row.get("uid", "")))
+		if str(row.get("uid", "")) != "":
+			_by_uid[str(row.uid)] = node
 		node.set_meta("actions", row.get("actions", []))
 		node.set_meta("eves", row.get("eves", {}))
 		node.set_meta("autoclose", int(row.get("autoclose", 0)))
@@ -829,6 +892,12 @@ func _spawn_buttons(rows: Array) -> void:
 		node.add_to_group("tk_use")
 		if bool(row.get("bullet", false)):
 			node.add_to_group("actdam")
+		if not (row.get("move", {}) as Dictionary).is_empty():
+			var mover := Node.new()
+			mover.name = "ObjectMover"
+			mover.set_script(preload("res://scripts/map/object_mover.gd"))
+			node.add_child(mover)
+			mover.setup(node, row)
 
 
 ## Box vis<id> (texture1.swf) with its registration point from term_anchors.json.
@@ -905,6 +974,10 @@ func _box_act(node: Node) -> void:
 			_shutters.append(node)
 		var eve := "open" if open else "close"
 		run_actions(eves.get(eve, []), "", node, eve)
+	# Interact.actOsn / command("dam") check the room's probation before scrAct.
+	var trial := trial_at(node.global_position) if node is Node2D else null
+	if trial != null:
+		trial.check()
 	run_actions(node.get_meta("actions", []), "", node)
 
 
@@ -1276,6 +1349,9 @@ func _open_loot(crate: Node, from_timer: bool = false) -> void:
 	_PS.put(crate, "opened", true)
 	_show_opened(crate)
 	_PropSfx.node_obj(crate, "open")
+	var cont := str(crate.get_meta("cont", ""))
+	if not bool(_PS.getv(crate, "loot_broken", false)) and cont != "" and cont != "empty":
+		Progression.add_container_xp(int(crate.get_meta("container_xp", 0)), float(_PS.getv(crate, "all_dif", 0.0)), _point_of(crate))
 	var spilled := _spill_contents(crate)
 	var term := _terminal_act(crate) != ""
 	if spilled == 0 and not term:
@@ -1416,6 +1492,7 @@ func sticky_box(at: Vector2, cursor: Vector2) -> Node:
 
 func _die_cont(crate: Node) -> void:
 	var looted := bool(_PS.getv(crate, "opened", false))
+	_PS.put(crate, "loot_broken", true)
 	_PS.put(crate, "lock", 0.0)
 	_PS.put(crate, "spent", true)
 	_PS.put(crate, "opened", true)
@@ -1723,6 +1800,8 @@ func _spawn_row_kind(row: Dictionary) -> void:
 					"id": row.id,
 					"feet": row.feet,
 					"room": row.room,
+					"uid": row.uid,
+					"move": row.get("move", {}),
 					"bullet": str(row.id) == "knop2",
 					"actions": _acts(row, [""]),
 					"eves": _box_eves(row),
@@ -1793,7 +1872,7 @@ func _spawn_row_kind(row: Dictionary) -> void:
 			_MolnTrap.attach(stand, id, _Registry.obj(id), row.get("attrs", {}))
 
 
-## UnitNPC / UnitCaptive / UnitPonPon / UnitTrain: scripts/story/npc.gd.
+## UnitNPC / UnitCaptive / UnitPonPon: scripts/story/npc.gd. UnitTrain is a unit brain.
 func _spawn_npc(row: Dictionary) -> void:
 	var node: Node2D = _Npc.new()
 	node.setup(row, self)
@@ -1945,11 +2024,11 @@ func _on_bonus(body: Node, area: Area2D, row: Dictionary) -> void:
 	_xp_left[key] = left
 	var top := int(row.get("max", 0))
 	var each := int(row.get("xp", 100))
-	Progression.add_xp(each * top if left == 0 and top > 1 else each)
+	Progression.add_xp(each * top if left == 0 and top > 1 else each, area.global_position)
 	if left == 0 and top > 1 and not _detected_rooms.has(key):
 		var summ := _room_xp_left(key)
 		if summ > 0:
-			Progression.add_xp(summ)
+			Progression.add_xp(summ, area.global_position)
 			_notice(OriginalLines.info("sneakBonus"))
 	Fx.sound("bonus2" if left == 0 and top > 1 else "bonus1", (body as Node2D).global_position, {"source": body})
 
@@ -2227,9 +2306,19 @@ func _load_room_index() -> void:
 
 func _attrs_at(rx: int, ry: int, cx: int, cy: int, id: String) -> Dictionary:
 	var found: Variant = _room_attrs.get("%d,%d,%d,%d,%s" % [rx, ry, cx, cy, id], {})
-	if typeof(found) != TYPE_DICTIONARY:
-		return {}
-	return found
+	if typeof(found) == TYPE_DICTIONARY and not (found as Dictionary).is_empty():
+		return found
+	# A physical sprite can be wider than the room object's declared footprint.
+	# A unique same-id object on this tile row is its room address.
+	var found_attrs: Dictionary = {}
+	for key in _room_attrs:
+		var parts: PackedStringArray = str(key).split(",")
+		if parts.size() != 5 or int(parts[0]) != rx or int(parts[1]) != ry or int(parts[3]) != cy or parts[4] != id:
+			continue
+		if absi(int(parts[2]) - cx) > 3 or not found_attrs.is_empty():
+			return {}
+		found_attrs = _room_attrs[key]
+	return found_attrs
 
 
 func _stamp_door(body: Node) -> void:
@@ -2238,6 +2327,8 @@ func _stamp_door(body: Node) -> void:
 		int(body.get_meta("room_x", 0)), int(body.get_meta("room_y", 0)),
 		int(body.get_meta("cell_x", 0)), int(body.get_meta("cell_y", 0)), id
 	)
+	# Door rows live outside Actors, so _spawn_row cannot stamp Interact.sign.
+	_signs.set_sign(body, int(str(attrs.get("sign", "0"))))
 	if _wooden_wall(body):
 		_PS.put(body, "usable", false)
 	else:
@@ -2255,10 +2346,16 @@ func _stamp_at(node: Node, id: String, stored: float, room: Array, feet: Vector2
 	var ox := rx * ROOM_W * TILE
 	var oy := ry * ROOM_H * TILE
 	var cx := int((feet.x - size.x * 0.5 - float(ox)) / float(TILE))
-	var cy := int((feet.y - float(oy) - 1.0) / float(TILE))
+	# Room obj.y is the top cell; actor feet sit one pixel above the next row.
+	var cy := int((feet.y - float(oy) + 1.0) / float(TILE)) - 1
 	var attrs := _attrs_at(rx, ry, cx, cy, id)
+	var uid := str(attrs.get("uid", ""))
+	if uid != "":
+		node.set_meta("uid", uid)
+		_by_uid[uid] = node
 	if attrs.has("cont"):
 		node.set_meta("cont", str(attrs["cont"]))
+	_signs.set_sign(node, int(str(attrs.get("sign", "0"))))
 	_Lock.stamp(node, id, stored, attrs)
 
 

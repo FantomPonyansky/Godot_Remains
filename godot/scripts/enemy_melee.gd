@@ -73,11 +73,13 @@ func _melee_swing() -> void:
 	_deliver_strike()
 
 func _deliver_strike() -> void:
-	if not u._senses._player_valid() or not _in_swing_band():
+	if u._cannot_fight() or not u._senses._player_valid() or not _in_swing_band():
 		return
 	if u._player.has_method("take_hit") and not _player_dodges():
 		_udar_fx(u._weapons._bullet_type)
 		WorldOps.damage(u._player, HitInfo.melee_hit(melee_damage, u))
+	if u._zebra != null:
+		u._zebra.on_melee()
 	if u._zlo > 0.0 and u._rage > 80.0:
 		u._rage = maxf(0.0, u._rage - 25.0)
 
@@ -141,7 +143,7 @@ func _player_dodges() -> bool:
 
 func _ram_hit() -> void:
 	# BodyAttack.attKorp when the boxes overlap. The player's own invuln spaces the hits.
-	if not u._senses._player_valid():
+	if u._cannot_fight() or not u._senses._player_valid():
 		return
 	if _ram_x > 0.0 and absf(u._move._cel_dx) > _ram_x:
 		return
@@ -159,7 +161,7 @@ func _ram_hit() -> void:
 
 
 func _body_bite() -> void:
-	if _body_damage <= 0 or _body_cd > 0.0 or not u._senses._player_valid():
+	if u._cannot_fight() or _body_damage <= 0 or _body_cd > 0.0 or not u._senses._player_valid():
 		return
 	if u.ai_state == u.ST_HOLD and not u._show_attack:
 		return
@@ -169,6 +171,8 @@ func _body_bite() -> void:
 	if u._player.has_method("take_hit") and not _player_dodges():
 		_udar_fx("DAM_BITE")
 		WorldOps.damage(u._player, HitInfo.melee_hit(_body_damage, u, "DAM_BITE"))
+	if u._zebra != null:
+		u._zebra.on_melee()
 
 func _maybe_smash() -> void:
 	if not _smash or not u.wall_check.is_colliding():

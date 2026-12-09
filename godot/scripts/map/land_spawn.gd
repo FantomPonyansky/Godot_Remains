@@ -44,12 +44,12 @@ static func _classes() -> void:
 	_RAIDER_KIN = kin if kin is Dictionary else {}
 	_FIXED = fixed if fixed is Dictionary else {}
 const _BOSS := ["UnitBossRaider", "UnitBossAlicorn", "UnitBossUltra", "UnitBossNecr", "UnitBossDron", "UnitBossEncl", "UnitThunderHead"]
-const _NPC := ["UnitNPC", "UnitPonPon", "UnitCaptive", "UnitTrain"]
+const _NPC := ["UnitNPC", "UnitPonPon", "UnitCaptive"]
 const _TURRET_TIP := {"land": 1, "wall": 2, "arm": 3, "combat": 4, "boss": 5}
 const _MINE_TR := ["", "hmine", "mine", "plamine", "impmine", "zebmine", "balemine"]
 
 ## Box ids by what the port does with them.
-const _BUTTONS := ["knop1", "knop2", "knop3", "knop4", "detonator", "term", "term1", "term2", "termh", "elpanel", "dsph", "alarm"]
+const _BUTTONS := ["detonator", "term", "term1", "term2", "termh", "elpanel", "dsph", "alarm"]
 const _STATIONS := ["work", "himlab", "stove", "wmap", "stand", "vault", "table3", "p_luna"]
 const _PLATFORMS := ["platform2", "platform3"]
 const _CLOUDS := ["tcloud1", "pcloud1"]
@@ -449,6 +449,10 @@ static func _create_unit(ctx: Dictionary, loc: Dictionary, tip: String, nx: int,
 	if made.has("hidden") and not attrs.has("hidden"):
 		row.attrs = attrs.duplicate()
 		row.attrs["hidden"] = str(made.hidden)
+	if str(made.cl) == "UnitTrain":
+		# UnitTrain.setLevel is empty: the target is always its base 500 hp.
+		level = 0.0
+		hero = 0
 	row["feet"] = _world(loc, (nx + 0.5 * size) * TILE, (ny + 1) * TILE - 1)
 	row["unit_id"] = unit_id
 	row["cl"] = made.cl
@@ -562,6 +566,8 @@ static func _make_unit(id: String, cid: String, attrs: Dictionary, dif: float) -
 				name = "roller%d" % tr if tr >= 2 else "roller"
 			"UnitNPC":
 				name = cid if cid != "" else "npc"
+			"UnitTrain":
+				name = "training"
 			"UnitDestr":
 				tr = Registry.int_of(cid, 0)
 				name = "destr%d" % tr
@@ -893,6 +899,9 @@ static func _box_cat(id: String, info: Dictionary, attrs: Dictionary) -> String:
 		return "transition"
 	if attrs.has("prob"):
 		return "transition"
+	# Interact.knop: every knop object is a button, not just knop1-knop4.
+	if Registry.int_of(info.get("knop"), 0) > 0:
+		return "button"
 	if id in _BUTTONS:
 		return "alarm" if id == "alarm" else "button"
 	if id in _STATIONS:
@@ -1033,7 +1042,9 @@ static func _row(cat: String, id: String, loc: Dictionary, nx: int, ny: int, att
 		"lroom": [int(loc.lx), int(loc.ly), int(loc.z)],
 		"cell": [nx, ny],
 		"feet": _world(loc, (nx + 0.5) * TILE, (ny + 1) * TILE - 1),
-		"uid": str(attrs.get("uid", "")),
+		# Editor objects carry a unique code; hand-authored scripts may target it
+		# when uid is empty (the two Surface arrival areas do this).
+		"uid": str(attrs.get("uid", attrs.get("code", ""))),
 		"attrs": attrs,
 		"prob_room": str(loc.prob),
 	}
